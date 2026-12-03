@@ -1,0 +1,30 @@
+name: merge
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-main
+  cancel-in-progress: false   # never cancel a deploy half-way
+
+jobs:
+  image-push:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TODO Task 4 - build and push galpah/devops_bar-ilan:${{ github.sha }}"
+
+  deploy:
+    needs: image-push
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TODO Task 5-6 - deploy ${{ github.sha }} to EKS"
+
+  smoke-test:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TODO Task 6 - curl /health on the live service"
