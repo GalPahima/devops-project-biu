@@ -1,0 +1,35 @@
+name: pr
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci-checks.yml
+
+  image-build:
+    needs: checks
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TODO Task 4 - build Docker image (no push)"
+
+  integration-tests:
+    needs: image-build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TODO Task 8 - run image + Postgres, integration tests"
+
+  security:
+    needs: image-build
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "TODO Task 9 - Trivy, pip-audit, Bandit, dependency review"
+
