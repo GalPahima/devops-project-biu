@@ -9,4 +9,3 @@ class BookCreate(BaseModel):
 
 class Book(BookCreate):
     id: int
-import os
