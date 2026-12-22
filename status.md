@@ -1,6 +1,6 @@
 # DevOps Project – Status
 
-**Last updated:** Task 4 implemented locally · **Next:** Open PR to run image-build checks; then Task 5
+**Last updated:** Task 4 pushed in PR #14 · **Next:** Complete PR image-build checks; then Task 5
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
 **Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
@@ -115,7 +115,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 **Validation/blockers**
 - Workflow YAML parses and `git diff --check` passes.
 - Local Docker 29.1.3 has no Buildx plugin. A legacy `docker build` stalled while downloading the Python base image, so no local image build completed; CI uses Buildx.
-- No PR is open yet; these changes remain uncommitted on `docs/status-phase-a`.
+- Changes are pushed on `docs/status-phase-a` in PR #14. Branch workflow lint and unit tests pass; PR-specific image-build checks are pending.
 - AWS CLI currently rejects local credentials (`InvalidClientTokenId`), so bootstrap/cluster operations cannot be run until credentials are repaired. No AWS resources were created.
 
 ### Task 5 – AWS OIDC + Terraform bootstrap
