@@ -36,7 +36,7 @@ jobs:
   approve:
     needs: [integration-tests, security]
     runs-on: ubuntu-latest
-    permissions: {}          # no GITHUB_TOKEN rights; uses the app token only
+    permissions: {}
     steps:
       - name: Get pr-reviewer app token
         id: app
@@ -51,4 +51,4 @@ jobs:
         run: |
           gh pr review ${{ github.event.pull_request.number }} \
             --repo ${{ github.repository }} \
-        --approve --body "All required checks passed"
+            --approve --body "All required checks passed"
