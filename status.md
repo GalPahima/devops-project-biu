@@ -1,9 +1,10 @@
 # DevOps Project – Status
 
+**Last updated:** Phase A complete · **Next:** Task 4 (Dockerfile + Docker Hub)
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
 **Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
-Legend: ✅ done · 🟡 in progress / blocked · ⬜ not started
+Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ---
 
@@ -11,9 +12,9 @@ Legend: ✅ done · 🟡 in progress / blocked · ⬜ not started
 
 | Phase | Tasks | Status |
 |---|---|---|
-| 0. Prepare | Accounts, tools, budget | ✅ Done |
-| A. Skeleton | 1–3 | 🟡 Task 3 blocked (bot approval not counted) |
-| B. First delivery | 4–6 | ⬜ |
+| 0. Prepare | Accounts, tools, budget | ✅ Done (1 open security item) |
+| A. Skeleton | 1–3 | ✅ Done |
+| B. First delivery | 4–6 | ⬜ Next |
 | C. Hardening | 7–10 | ⬜ |
 | D. Clean up + present | 11 | ⬜ |
 
@@ -40,6 +41,7 @@ Legend: ✅ done · 🟡 in progress / blocked · ⬜ not started
 | 18 | Required checks | lint, unit-tests, image-build, integration-tests, Trivy (high/critical), pip-audit, dependency review |
 | 19–21 | Environments | Staging = 2nd namespace; production gate = manual reviewer; rollback via `workflow_dispatch` |
 | 22–23 | Skipped | EC2, Slack |
+| 24 | Merge gate (new) | 0 required approvals + required `approve` check (see Task 3) |
 
 ---
 
@@ -54,56 +56,64 @@ Legend: ✅ done · 🟡 in progress / blocked · ⬜ not started
 - [x] GitHub SSH key `WSL-GalP-devops` (`~/.ssh/id_ed25519_github`) – `ssh -T` OK
 - [x] git identity set
 
-**Open items**
-- [ ] Confirm old leaked access key `AKIA3FLD…` is **deleted** (`aws iam list-access-keys --user-name gal-admin`)
-- [ ] Rotate current AWS key again in Phase D
+**Open**
+- [ ] Confirm the leaked access key `AKIA3FLD…` is **deleted**:
+  `aws iam list-access-keys --user-name gal-admin --output table`
+- [ ] Rotate the current AWS key again in Phase D
 
 ---
 
-## Phase A – Skeleton
+## Phase A – Skeleton ✅
 
-### Task 1 – FastAPI app ✅ (merged, closes #1)
+### Task 1 – FastAPI app ✅
 - `app/models.py` (Pydantic), `app/storage.py` (`Storage` Protocol + `InMemoryStorage`), `app/main.py` (`Annotated` `StorageDep`)
 - Endpoints: `GET /health`, `GET/POST /books`, `GET/DELETE /books/{id}`
 - 10 unit tests, coverage 98%, ruff + mypy (strict) clean
 - Fixed: ruff B008 → `Annotated[..., Depends()]`
 - Fixed: `.venv`/cache files were tracked → untracked, `.gitignore` corrected
 
-### Task 2 – Workflows ✅ (merged PR #4)
-- `ci-checks.yml` (reusable: lint → unit-tests 3.12/3.13)
+### Task 2 – Workflows ✅ (PR #4)
+- `ci-checks.yml` – reusable: lint → unit-tests (3.12, 3.13)
 - `branch.yml` (push ≠ main), `pr.yml` (PR → main), `merge.yml` (push to main, placeholders)
-- Proven: planted lint error turns run red; concurrency cancels old runs
+- Proven: planted lint error turns run red; concurrency cancels older runs
 
-### Task 3 – Protect main + pr-reviewer 🟡
-Done:
-- [x] GitHub App `pr-reviewer-galpahima` created, installed on repo
-- [x] Secrets `REVIEWER_APP_ID`, `REVIEWER_APP_PRIVATE_KEY`
-- [x] `approve` job in `pr.yml` (fixed YAML indentation bug)
-- [x] Ruleset `protect-main` (id 28692654): no delete, no force-push, PR + 1 approval, required checks, up-to-date branch
-- [x] Proof 1: direct push to main **refused** (GH013)
-- [x] Proof 2: red PR **cannot merge**
-- [x] All 10 checks green on PR #10, bot posted approval
+### Task 3 – Protect main + pr-reviewer ✅ (PR #7, #11)
+- [x] GitHub App `pr-reviewer-galpahima` + secrets `REVIEWER_APP_ID`, `REVIEWER_APP_PRIVATE_KEY`
+- [x] `approve` job in `pr.yml` (runs after all jobs pass)
+- [x] Auto-merge enabled on repo
+- [x] Proof 1: direct push to `main` **refused** (GH013)
+- [x] Proof 2: red PR #8 and #12 **blocked**
+- [x] Proof 3: green PR #11 – 10/10 checks, `approve` ✓, merged
 
-Blocked:
-- [ ] Proof 3: green PR merges → PR #10 shows `BLOCKED / REVIEW_REQUIRED`
-  - Cause: app had **Contents: Read-only**; approvals count only from reviewers with write access
-  - Action: Contents = **Read and write** → **Accept new permissions** on installation → `gh pr reopen 10` → rerun `pr.yml` → check `CLEAN / APPROVED` → merge
-  - Fallback if still blocked: ruleset required approvals = **0**, add `approve` as required check
-- [ ] Remove `tests/unit/.gitignore` (verify it was removed in PR #7)
+**Final gate – ruleset `protect-main` (id 28692654)**
+- No delete, no force-push, PR required, branch must be up to date
+- Required approvals = **0**
+- Required checks: `checks / lint`, `checks / unit-tests (3.12)`, `checks / unit-tests (3.13)`, `integration-tests`, `security`, **`approve`**
+- `approve` runs only after every job passes, so it is the gate; the bot's review is a visible record
+- Why: the bot's approval was never counted toward "1 required approval" (`REVIEW_REQUIRED`)
+
+**Issues hit and fixed**
+- `pr.yml` invalid YAML (approve job indentation) → runs showed 0s + file path as name
+- PR #10 closed unmerged → the fix never reached `main`; added it to PR #11
+- Auto-merge disabled by default → enabled
+
+**Open (low priority)**
+- [ ] Set app **Contents** back to **Read-only** (no longer needed) → accept on installation page
+- [ ] Verify `tests/unit/.gitignore` is gone: `git ls-files tests/unit`
 
 ---
 
 ## Phase B – First delivery ⬜
 
-### Task 4 – Dockerfile + Docker Hub
-- [ ] Multi-stage `Dockerfile`, non-root user, `/health` healthcheck, `.dockerignore`
+### Task 4 – Dockerfile + Docker Hub (next)
+- [ ] Multi-stage `Dockerfile`, non-root user, `.dockerignore`
 - [ ] `pr.yml` image-build: build only, upload as artifact
-- [ ] `merge.yml` image-push: push `galpah/devops_bar-ilan:<sha>`
-- [ ] Docker Hub access token → secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`
+- [ ] `merge.yml` image-push: `galpah/devops_bar-ilan:<sha>`
+- [ ] Docker Hub token → secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`
 
 ### Task 5 – AWS OIDC + Terraform bootstrap
-- [ ] `infra/bootstrap/`: S3 state bucket, GitHub OIDC provider, IAM role (trust: `repo:GalPahima/devops-project-biu:ref:refs/heads/main`)
-- [ ] Secret/variable `AWS_ROLE_ARN`; no AWS keys in GitHub
+- [ ] `infra/bootstrap/`: S3 state bucket, GitHub OIDC provider, IAM role (trust `repo:GalPahima/devops-project-biu:ref:refs/heads/main`)
+- [ ] `AWS_ROLE_ARN` in GitHub; no AWS keys in GitHub
 
 ### Task 6 – EKS + deploy
 - [ ] `infra/cluster/`: VPC + EKS (create/destroy per session)
@@ -116,29 +126,31 @@ Blocked:
 ## Phase C – Hardening ⬜
 
 - [ ] **Task 7** – More unit tests, pre-commit hooks
-- [ ] **Task 8** – PostgreSQL storage (`asyncpg`), integration tests against image + Postgres
-- [ ] **Task 9** – Security: Trivy, pip-audit, Bandit, CodeQL, dependency review, secret scanning; pin dependency versions
-- [ ] **Task 10** – Staging namespace → production (GitHub environment, manual approval); rollback workflow
-  - Note: OIDC trust must also allow `environment:production` / `environment:staging`
+- [ ] **Task 8** – PostgreSQL storage (`asyncpg`), integration tests on image + Postgres
+- [ ] **Task 9** – Trivy, pip-audit, Bandit, CodeQL, dependency review, secret scanning; pin dependencies
+- [ ] **Task 10** – Staging → production (GitHub environment, manual approval) + rollback workflow
+  - OIDC trust must also allow `environment:staging` / `environment:production`
 
 ---
 
 ## Phase D – Clean up + present ⬜
 
-- [ ] Delete LoadBalancer Service **before** `terraform destroy` (avoids hang)
-- [ ] `terraform destroy` cluster; verify nothing running in AWS bill
+- [ ] Delete LoadBalancer Service **before** `terraform destroy`
+- [ ] `terraform destroy` cluster; verify AWS bill shows nothing running
 - [ ] Rotate / delete AWS access keys
-- [ ] 5-minute demo script: issue → branch → PR → bot review → merge → live change → blocked vulnerability → rollback
+- [ ] 5-minute demo: issue → branch → PR → checks → approve → merge → live change → blocked vulnerability → rollback
 
 ---
 
 ## Lessons learned (for the presentation)
 
-- Never paste secrets in chat/terminal logs; rotate if exposed.
-- Work as a normal user, not root (`~/.aws` belongs to the user).
+- Never paste secrets in chat or logs; rotate anything exposed.
+- Work as a normal user, not root.
 - Use `<<'EOF'` / single quotes when text contains `!` or `${{ }}`.
-- Always branch from updated `main`; a failed `&&` chain stops the rest.
-- A workflow run with **0s** and file path as name = invalid YAML. Validate locally:
+- Always branch from an updated `main`; a failed `&&` stops the rest of the chain.
+- A run with **0s** and the file path as its name = invalid workflow YAML. Validate locally:
   `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/pr.yml'))"`
-- A review counts for branch protection only if the reviewer has write access.
+- A protected branch can lock in a broken pipeline: the fix must come through a PR, whose own workflow copy runs.
+- Working solo, a required **check** is a more reliable gate than a bot **approval**.
+- `gh pr merge --auto` avoids merge-timing races.
 - Budget alert = alarm, not a kill switch.
