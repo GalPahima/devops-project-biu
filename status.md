@@ -1,6 +1,6 @@
 # DevOps Project – Status
 
-**Last updated:** Task 4 pushed in PR #14 · **Next:** Complete PR image-build checks; then Task 5
+**Last updated:** Task 4 checks passed in PR #14 · **Next:** Merge Task 4 and verify the Docker Hub tag; then Task 5
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
 **Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
@@ -14,7 +14,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 |---|---|---|
 | 0. Prepare | Accounts, tools, budget | ✅ Done (AWS leaked-key deletion confirmed) |
 | A. Skeleton | 1–3 | ✅ Done |
-| B. First delivery | 4–6 | 🟡 In progress (Task 4 implementation ready; PR checks pending) |
+| B. First delivery | 4–6 | 🟡 In progress (Task 4 checks passed; awaiting merge) |
 | C. Hardening | 7–10 | ⬜ |
 | D. Clean up + present | 11 | ⬜ |
 
@@ -110,12 +110,13 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [x] `pr.yml` image-build: Buildx build only, export and upload image artifact (1-day retention)
 - [x] `merge.yml` image-push: authenticate with GitHub secrets and push `galpah/devops_bar-ilan:<sha>`; expose image ref as a job output
 - [x] GitHub Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are configured (names verified; values not read)
-- [ ] Run the PR workflow and verify image artifact; after merge, verify the SHA tag exists on Docker Hub
+- [x] PR #14: Buildx image build and artifact upload passed; lint, unit tests (3.12/3.13), required placeholder jobs, and `approve` passed
+- [ ] After merge, verify the SHA tag exists on Docker Hub
 
 **Validation/blockers**
-- Workflow YAML parses and `git diff --check` passes.
-- Local Docker 29.1.3 has no Buildx plugin. A legacy `docker build` stalled while downloading the Python base image, so no local image build completed; CI uses Buildx.
-- Changes are pushed on `docs/status-phase-a` in PR #14. Branch workflow lint and unit tests pass; PR-specific image-build checks are pending.
+- Workflow YAML parses; `git diff --check` passes. GitHub Actions Buildx successfully built the PR image and uploaded its artifact.
+- Local Docker 29.1.3 has no Buildx plugin; the PR build ran remotely with Buildx.
+- Changes are pushed on `docs/status-phase-a` in PR #14; all required checks and the bot approval passed. PR remains open pending merge.
 - AWS CLI currently rejects local credentials (`InvalidClientTokenId`), so bootstrap/cluster operations cannot be run until credentials are repaired. No AWS resources were created.
 
 ### Task 5 – AWS OIDC + Terraform bootstrap
