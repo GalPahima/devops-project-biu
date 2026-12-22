@@ -1,6 +1,6 @@
 # DevOps Project – Status
 
-**Last updated:** Phase A complete · **Next:** Task 4 (Dockerfile + Docker Hub)
+**Last updated:** Task 4 checks passed in PR #14 · **Next:** Merge Task 4 and verify the Docker Hub tag; then Task 5
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
 **Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
@@ -12,9 +12,9 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 | Phase | Tasks | Status |
 |---|---|---|
-| 0. Prepare | Accounts, tools, budget | ✅ Done (1 open security item) |
+| 0. Prepare | Accounts, tools, budget | ✅ Done (AWS leaked-key deletion confirmed) |
 | A. Skeleton | 1–3 | ✅ Done |
-| B. First delivery | 4–6 | ⬜ Next |
+| B. First delivery | 4–6 | 🟡 In progress (Task 4 checks passed; awaiting merge) |
 | C. Hardening | 7–10 | ⬜ |
 | D. Clean up + present | 11 | ⬜ |
 
@@ -57,9 +57,9 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [x] git identity set
 
 **Open**
-- [ ] Confirm the leaked access key `AKIA3FLD…` is **deleted**:
-  `aws iam list-access-keys --user-name gal-admin --output table`
+- [x] User confirmed the previously exposed AWS access key was deleted.
 - [ ] Rotate the current AWS key again in Phase D
+- [ ] Restore valid local AWS CLI credentials before Task 5. Current `aws sts get-caller-identity` returns `InvalidClientTokenId`; no AWS resources were created.
 
 ---
 
@@ -103,13 +103,21 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ---
 
-## Phase B – First delivery ⬜
+## Phase B – First delivery 🟡
 
-### Task 4 – Dockerfile + Docker Hub (next)
-- [ ] Multi-stage `Dockerfile`, non-root user, `.dockerignore`
-- [ ] `pr.yml` image-build: build only, upload as artifact
-- [ ] `merge.yml` image-push: `galpah/devops_bar-ilan:<sha>`
-- [ ] Docker Hub token → secrets `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`
+### Task 4 – Dockerfile + Docker Hub 🟡
+- [x] Multi-stage `Dockerfile` using Python 3.12 slim, non-root user, `.dockerignore`
+- [x] `pr.yml` image-build: Buildx build only, export and upload image artifact (1-day retention)
+- [x] `merge.yml` image-push: authenticate with GitHub secrets and push `galpah/devops_bar-ilan:<sha>`; expose image ref as a job output
+- [x] GitHub Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are configured (names verified; values not read)
+- [x] PR #14: Buildx image build and artifact upload passed; lint, unit tests (3.12/3.13), required placeholder jobs, and `approve` passed
+- [ ] After merge, verify the SHA tag exists on Docker Hub
+
+**Validation/blockers**
+- Workflow YAML parses; `git diff --check` passes. GitHub Actions Buildx successfully built the PR image and uploaded its artifact.
+- Local Docker 29.1.3 has no Buildx plugin; the PR build ran remotely with Buildx.
+- Changes are pushed on `docs/status-phase-a` in PR #14; all required checks and the bot approval passed. PR remains open pending merge.
+- AWS CLI currently rejects local credentials (`InvalidClientTokenId`), so bootstrap/cluster operations cannot be run until credentials are repaired. No AWS resources were created.
 
 ### Task 5 – AWS OIDC + Terraform bootstrap
 - [ ] `infra/bootstrap/`: S3 state bucket, GitHub OIDC provider, IAM role (trust `repo:GalPahima/devops-project-biu:ref:refs/heads/main`)

@@ -19,7 +19,27 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      - run: echo "TODO Task 4 - build Docker image (no push)"
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Build image without pushing
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: galpah/devops_bar-ilan:${{ github.sha }}
+          outputs: type=docker,dest=/tmp/devops-project-biu-image.tar
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: container-image
+          path: /tmp/devops-project-biu-image.tar
+          if-no-files-found: error
+          retention-days: 1
 
   integration-tests:
     needs: image-build
