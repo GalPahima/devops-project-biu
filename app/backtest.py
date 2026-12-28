@@ -32,7 +32,12 @@ class BacktestParams(BaseModel):
     strategy: StrategyId = "crossover"
     market: MarketId = "trending"
     seed: int = Field(default=7, ge=0, le=999_999, description="Same seed, same prices")
-    lookback: int = Field(default=60, ge=10, le=200, description="Trading days")
+    lookback: int = Field(
+        default=60,
+        ge=10,
+        le=200,
+        description="Trading days. The crossover's fast average uses a quarter of them.",
+    )
     cost_bps: float = Field(default=5, ge=0, le=50, description="Cost per unit traded")
     allow_short: bool = False
 
@@ -61,15 +66,14 @@ STRATEGIES = [
     Strategy(
         id="crossover",
         name="Average crossover",
-        rule="Hold while the fast average is above the slow one. "
-        "The fast window is a quarter of the lookback.",
+        rule="Hold while the fast average is above the slow one.",
         default_lookback=60,
         book=SourceBook(title="Following the Trend", author="Andreas F. Clenow", year=2012),
     ),
     Strategy(
         id="momentum",
         name="Momentum",
-        rule="Hold while the price is higher than it was one lookback ago.",
+        rule="Hold what has been rising, step aside when it falls.",
         default_lookback=90,
         book=SourceBook(
             title="Quantitative Momentum", author="Wesley R. Gray and Jack R. Vogel", year=2016
@@ -78,7 +82,7 @@ STRATEGIES = [
     Strategy(
         id="reversion",
         name="Mean reversion",
-        rule="Buy one standard deviation below the average, and sell when the price returns to it.",
+        rule="Buy the dip below the average, sell when it recovers.",
         default_lookback=20,
         book=SourceBook(
             title="Algorithmic Trading: Winning Strategies and Their Rationale",

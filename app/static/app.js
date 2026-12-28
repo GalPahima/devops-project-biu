@@ -7,7 +7,6 @@ const STARTER_SHELF = [
   { title: "The Man Who Solved the Market", author: "Gregory Zuckerman", year: 2019, read: true },
   { title: "Fooled by Randomness", author: "Nassim Nicholas Taleb", year: 2001 },
   { title: "Flash Boys", author: "Michael Lewis", year: 2014, read: true },
-  { title: "Reminiscences of a Stock Operator", author: "Edwin Lefèvre", year: 1923 },
 ];
 
 /* ---------- Helpers ---------- */
@@ -37,10 +36,10 @@ function el(tag, props = {}, ...children) {
   return node;
 }
 
-function svg(tag, attributes, text) {
+function svg(tag, attributes, ...children) {
   const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
   for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-  if (text !== undefined) node.textContent = text;
+  node.append(...children);
   return node;
 }
 
@@ -57,15 +56,78 @@ let toastTimer;
 function toast(message, action) {
   $("toast").replaceChildren(message);
   if (action) {
-    const run = () => {
+    const button = el("button", { type: "button", className: "quiet", textContent: action.label });
+    button.onclick = () => {
       $("toast").hidden = true;
       action.run();
     };
-    $("toast").append(el("button", { type: "button", className: "text-button", textContent: action.label, onclick: run }));
+    $("toast").append(button);
   }
   $("toast").hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { $("toast").hidden = true; }, 7000);
+}
+
+/* ---------- Pictures ---------- */
+
+const line = (d, kind = "main") => svg("path", { class: kind, d });
+const dot = (cx, cy) => svg("circle", { class: "dot", cx, cy, r: 6 });
+
+const PICTURES = {
+  crossover: () => [
+    line("M4 64C70 60 150 48 236 30", "aux"),
+    line("M4 80C50 86 82 80 112 53S186 10 236 8"),
+    dot(112, 53),
+  ],
+  momentum: () => [
+    ...[20, 60, 100, 140, 180].map((x, i) => line(`M${x} 88V${74 - i * 13}`, "aux")),
+    line("M6 70L56 48L84 58L134 28L160 38L226 6"),
+    line("M204 5H227V28"),
+  ],
+  reversion: () => [
+    line("M4 45H236", "aux"),
+    line("M4 45C24 5 44 5 64 45S104 85 124 45S164 5 184 45S224 85 236 52"),
+    dot(94, 75),
+    dot(212, 74),
+  ],
+  rings: () => [14, 28, 42].map((r) => svg("circle", { class: "main", cx: 120, cy: 45, r })),
+  bars: () => [30, 66, 102, 138, 174, 210].map((x, i) => line(`M${x} 88V${[58, 30, 66, 12, 44, 24][i]}`)),
+  steps: () => [line("M10 84H60V62H110V40H160V18H230")],
+  candles: () => [40, 93, 146, 199].flatMap((x, i) => [
+    line(`M${x} ${[16, 4, 22, 2][i]}V${[80, 62, 88, 54][i]}`),
+    svg("rect", { class: "main", fill: i % 2 ? "currentColor" : "none", x: x - 13, y: [30, 18, 38, 12][i], width: 26, height: [34, 28, 34, 26][i] }),
+  ]),
+};
+
+const picture = (kind) => svg("svg", { class: "picture", viewBox: "0 0 240 90", "aria-hidden": "true" }, ...PICTURES[kind]());
+
+function cover(book, className = "") {
+  const hash = [...book.title].reduce((sum, letter) => (sum * 271 + letter.codePointAt(0)) % 9973, 7);
+  const cloth = ["cream", "brass", "rose", "sage", "wine"][hash % 5];
+  const kind = strategyFor(book)?.id ?? ["rings", "bars", "steps", "candles"][Math.floor(hash / 5) % 4];
+  return el("span", { className: `cover ${cloth} ${className}` },
+    el("span", { className: "name", textContent: book.title }),
+    picture(kind),
+    el("span", { className: "writer", textContent: book.author }));
+}
+
+function lamp() {
+  const stop = (offset, color, opacity = 1) => svg("stop", { offset, "stop-color": color, "stop-opacity": opacity });
+  const drawing = svg("svg", { viewBox: "0 0 160 216", "aria-hidden": "true" },
+    svg("defs", {},
+      svg("linearGradient", { id: "beam", x1: 0, y1: 0, x2: 0, y2: 1 }, stop(0, "#ffe9ac", 0.6), stop(1, "#ffe9ac", 0)),
+      svg("linearGradient", { id: "shade", x1: 0, y1: 0, x2: 0, y2: 1 }, stop(0, "#39b888"), stop(1, "#14704f"))),
+    svg("path", { d: "M24 74H136L158 212H2Z", fill: "url(#beam)" }),
+    svg("path", { d: "M80 30V200", stroke: "#e0b152", "stroke-width": 6 }),
+    svg("path", { d: "M44 216C44 204 62 198 80 198S116 204 116 216Z", fill: "#e0b152" }),
+    svg("path", { d: "M14 72C14 44 32 28 54 28H106C128 28 146 44 146 72Z", fill: "url(#shade)" }),
+    svg("path", { d: "M32 58C36 46 46 39 58 38", fill: "none", stroke: "#c9f3df", "stroke-width": 4, "stroke-linecap": "round", opacity: 0.8 }),
+    svg("path", { d: "M12 73H148", stroke: "#e0b152", "stroke-width": 5, "stroke-linecap": "round" }),
+    svg("path", { d: "M114 76V112", stroke: "#e0b152", "stroke-width": 1.5 }),
+    svg("circle", { cx: 114, cy: 115, r: 4, fill: "#e0b152" }));
+  const item = el("li", { className: "lamp" }, drawing);
+  item.setAttribute("aria-hidden", "true");
+  return item;
 }
 
 /* ---------- Shelf ---------- */
@@ -90,65 +152,34 @@ async function loadShelf() {
 }
 
 function showEmpty(message, label, run) {
-  const children = [el("p", { textContent: message })];
-  if (label) {
-    const button = el("button", { type: "button", className: "button", textContent: label });
-    button.onclick = async () => {
-      button.disabled = true;
-      await run();
-      button.disabled = false;
-    };
-    children.push(button);
-  }
-  $("empty").replaceChildren(...children);
+  const button = el("button", { type: "button", className: "button", textContent: label });
+  button.onclick = async () => {
+    button.disabled = true;
+    await run();
+    button.disabled = false;
+  };
+  $("empty").replaceChildren(el("p", { textContent: message }), button);
   $("empty").hidden = false;
 }
 
 function renderShelf() {
-  const filter = document.querySelector("[name=filter]:checked").value;
-  const shown = books.filter((b) => filter === "all" || b.read === (filter === "read"));
-
   $("shelf-count").textContent = books.length ? `${books.filter((b) => b.read).length} of ${books.length} read` : "";
-  $("books").replaceChildren(...shown.map(bookRow));
+  $("books").replaceChildren(...books.map(shelfBook), lamp());
   $("empty").hidden = true;
   if (!books.length) {
-    showEmpty(
-      "Nothing on the shelf yet. Add your own first book, or start with seven well-known ones on trading.",
-      "Load a starter shelf",
-      loadStarterShelf,
-    );
-  } else if (!shown.length) {
-    showEmpty(filter === "read" ? "You have not finished any of these yet." : "You have read everything here.");
+    showEmpty("The lamp is on, but there is nothing to read yet. Start with six favourites on trading, or add your own.", "Fill the shelf", fillShelf);
   }
   renderSource();
 }
 
-function bookRow(book) {
-  const read = el("input", { type: "checkbox", id: `read-${book.id}`, checked: book.read });
-  read.onchange = () => setRead(book, read);
-  read.setAttribute("aria-label", `Read: ${book.title}`);
-
-  const byline = book.year == null ? book.author : `${book.author}, ${book.year}`;
-  const detail = el("div", {},
-    el("p", { className: "title", textContent: book.title }),
-    el("p", { className: "by", textContent: byline }));
-  const strategy = strategyFor(book);
-  if (strategy) {
-    const test = el("button", { type: "button", className: "text-button test", textContent: `Test ${strategy.name.toLowerCase()}` });
-    test.onclick = () => {
-      selectStrategy(strategy.id);
-      $("bench").scrollIntoView();
-    };
-    detail.append(test);
-  }
-
-  const edit = el("button", { type: "button", className: "text-button", textContent: "Edit" });
-  edit.onclick = () => openDialog(book);
-  edit.setAttribute("aria-label", `Edit ${book.title}`);
-  const remove = el("button", { type: "button", className: "text-button", textContent: "Delete" });
-  remove.onclick = () => removeBook(book, remove);
-  remove.setAttribute("aria-label", `Delete ${book.title}`);
-  return el("li", { className: "book" }, read, detail, el("div", { className: "book-actions" }, edit, remove));
+function shelfBook(book) {
+  const front = cover(book, book.read ? "is-read" : "");
+  if (book.read) front.append(el("span", { className: "ribbon" }));
+  const label = `${book.title}, ${book.author}${book.year == null ? "" : `, ${book.year}`}`;
+  const button = el("button", { type: "button", className: "spine", id: `book-${book.id}`, title: label }, front);
+  button.setAttribute("aria-label", `${label}, ${book.read ? "read" : "not read"}. Edit`);
+  button.onclick = () => openDialog(book);
+  return el("li", {}, button);
 }
 
 async function addBook(book) {
@@ -161,28 +192,11 @@ async function saveBook(id, book) {
   const saved = await api(`/books/${id}`, { method: "PUT", body: fields(book) });
   books = books.map((b) => (b.id === id ? saved : b));
   renderShelf();
+  $(`book-${id}`).focus({ preventScroll: true });
 }
 
-async function setRead(book, input) {
-  input.disabled = true;
-  try {
-    await saveBook(book.id, { ...book, read: input.checked });
-  } catch (error) {
-    renderShelf();
-    toast(`Not saved. ${error.message}`);
-  }
-  $(`read-${book.id}`)?.focus({ preventScroll: true });
-}
-
-async function removeBook(book, button) {
-  button.disabled = true;
-  try {
-    await api(`/books/${book.id}`, { method: "DELETE" });
-  } catch (error) {
-    button.disabled = false;
-    toast(`Not deleted. ${error.message}`);
-    return;
-  }
+async function removeBook(book) {
+  await api(`/books/${book.id}`, { method: "DELETE" });
   books = books.filter((b) => b.id !== book.id);
   renderShelf();
   toast(`Deleted ${book.title}`, {
@@ -191,7 +205,7 @@ async function removeBook(book, button) {
   });
 }
 
-async function loadStarterShelf() {
+async function fillShelf() {
   try {
     for (const book of STARTER_SHELF) await addBook(book);
   } catch (error) {
@@ -205,7 +219,8 @@ function openDialog(book = null) {
   form.reset();
   $("form-error").textContent = "";
   $("dialog-title").textContent = book ? "Edit book" : "Add a book";
-  $("save").textContent = book ? "Save changes" : "Add book";
+  $("save").textContent = book ? "Save" : "Add book";
+  $("delete").hidden = !book;
   form.elements.year.max = new Date().getFullYear();
   if (book) {
     form.elements.title.value = book.title;
@@ -216,7 +231,19 @@ function openDialog(book = null) {
   $("book-dialog").showModal();
 }
 
-$("book-form").addEventListener("submit", async (event) => {
+async function fromDialog(button, action) {
+  button.disabled = true;
+  try {
+    await action();
+    $("book-dialog").close();
+  } catch (error) {
+    $("form-error").textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+$("book-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.target.elements;
   form.title.value = form.title.value.trim();
@@ -237,21 +264,15 @@ $("book-form").addEventListener("submit", async (event) => {
     year: form.year.value === "" ? null : Number(form.year.value),
     read: form.read.checked,
   };
-  $("save").disabled = true;
-  try {
+  fromDialog($("save"), async () => {
     await (editing ? saveBook(editing.id, book) : addBook(book));
-    $("book-dialog").close();
     toast(`${editing ? "Saved" : "Added"} ${book.title}`);
-  } catch (error) {
-    $("form-error").textContent = error.message;
-  } finally {
-    $("save").disabled = false;
-  }
+  });
 });
 
 $("add").addEventListener("click", () => openDialog());
 $("cancel").addEventListener("click", () => $("book-dialog").close());
-document.querySelectorAll("[name=filter]").forEach((input) => input.addEventListener("change", renderShelf));
+$("delete").addEventListener("click", () => fromDialog($("delete"), () => removeBook(editing)));
 
 /* ---------- Backtest ---------- */
 
@@ -259,6 +280,7 @@ const controls = $("controls").elements;
 let seed = 7;
 let result = null;
 let request = null;
+let debounce;
 
 const currentStrategy = () => strategies.find((s) => s.id === controls.strategy?.value);
 
@@ -274,20 +296,13 @@ function readUrl() {
   if (/^\d{1,6}$/.test(wanted)) seed = Number(wanted);
 }
 
-function selectStrategy(id) {
-  controls.strategy.value = id;
-  controls.lookback.value = currentStrategy().default_lookback;
-  runBacktest();
-}
-
 function describeControls() {
   $("lookback-value").textContent = `${controls.lookback.value} days`;
-  $("cost-value").textContent = `${controls.cost_bps.value} bps`;
-  $("rule").textContent = currentStrategy().rule;
+  $("cost-value").textContent = `${(controls.cost_bps.value / 100).toFixed(2)}%`;
   $("seed").textContent = seed;
 }
 
-async function runBacktest() {
+async function runBacktest({ animate = true } = {}) {
   clearTimeout(debounce);
   describeControls();
   const query = new URLSearchParams({
@@ -305,59 +320,56 @@ async function runBacktest() {
     result = await api(`/backtest?${query}`, { signal: request.signal });
     history.replaceState(null, "", `?${query}${location.hash}`);
     renderResult();
+    drawChart(animate);
   } catch (error) {
     if (error.name === "AbortError") return;
-    $("verdict").textContent = "The backtest did not run";
-    $("verdict").className = "";
-    $("verdict-detail").textContent = `${error.message} The chart below shows the last result.`;
+    $("verdict").textContent = `The test did not run. ${error.message}`;
   }
   $("result").setAttribute("aria-busy", "false");
 }
 
 function renderResult() {
-  const { strategy_metrics: s, benchmark_metrics: b, params } = result;
+  const { strategy_metrics: s, benchmark_metrics: b } = result;
   const gap = s.total_return - b.total_return;
-  const points = `${Math.abs(gap * 100).toFixed(1)} points`;
-  const trades = `${s.position_changes} position change${s.position_changes === 1 ? "" : "s"}`;
-
+  $("total").textContent = percent(s.total_return, true);
+  $("total").className = s.total_return < 0 ? "total down" : "total";
   if (s.position_changes === 0) {
-    $("verdict").textContent = "No signal, no trades";
-    $("verdict").className = "";
+    $("verdict").textContent = "in three years. The signal never fired, so it never traded.";
+  } else if (Math.abs(gap) < 0.0005) {
+    $("verdict").textContent = "in three years, level with buy and hold";
   } else {
-    $("verdict").textContent = gap >= 0 ? `Beat buy and hold by ${points}` : `Trailed buy and hold by ${points}`;
-    $("verdict").className = gap >= 0 ? "gain" : "loss";
+    $("verdict").replaceChildren(
+      "in three years, ",
+      el("b", { className: gap < 0 ? "down" : "", textContent: `${Math.abs(gap * 100).toFixed(1)} points` }),
+      gap < 0 ? " behind buy and hold" : " ahead of buy and hold",
+    );
   }
-  $("verdict-detail").textContent =
-    `${percent(s.total_return, true)} against ${percent(b.total_return, true)} over three simulated years, ` +
-    `with ${trades} at ${params.cost_bps} bps each.`;
 
-  const rows = [
-    ["Total return", percent(s.total_return, true), percent(b.total_return, true)],
-    ["Annual return", percent(s.annual_return, true), percent(b.annual_return, true)],
-    ["Volatility", percent(s.volatility), percent(b.volatility)],
-    ["Sharpe ratio", decimal(s.sharpe), decimal(b.sharpe)],
-    ["Worst drawdown", percent(s.max_drawdown), percent(b.max_drawdown)],
-    ["Time in market", percent(s.time_in_market), percent(b.time_in_market)],
+  const figures = [
+    ["Return for risk", decimal(s.sharpe), decimal(b.sharpe), "Sharpe ratio"],
+    ["Worst fall", percent(s.max_drawdown), percent(b.max_drawdown), "Maximum drawdown"],
+    ["Time invested", percent(s.time_in_market), percent(b.time_in_market), "Share of days with an open position"],
   ];
-  $("metrics").replaceChildren(...rows.map(([name, ...values]) =>
-    el("tr", {}, el("th", { scope: "row", textContent: name }), ...values.map((value) => el("td", { textContent: value })))));
+  $("figures").replaceChildren(...figures.map(([name, value, versus, title]) =>
+    el("div", { title },
+      el("dt", { textContent: name }),
+      el("dd", { className: "value", textContent: value }),
+      el("dd", { className: "versus", textContent: `Buy and hold ${versus}` }))));
   renderSource();
-  drawChart();
 }
 
 function renderSource() {
   const strategy = currentStrategy();
   if (!strategy) return;
   const { book } = strategy;
-  const children = [
-    el("p", { textContent: "The idea comes from" }),
+  const text = el("div", {},
+    el("p", { className: "label", textContent: "The idea comes from" }),
     el("p", { className: "title", textContent: book.title }),
-    el("p", { textContent: `${book.author}, ${book.year}` }),
-  ];
+    el("p", { className: "by", textContent: `${book.author}, ${book.year}` }));
   if (books.some((b) => sameTitle(b.title, book.title))) {
-    children.push(el("p", { className: "owned", textContent: "On your shelf" }));
+    text.append(el("p", { className: "owned", textContent: "On your shelf" }));
   } else if (shelfLoaded) {
-    const add = el("button", { type: "button", className: "button", textContent: "Add to shelf" });
+    const add = el("button", { type: "button", className: "quiet", textContent: "Add to shelf" });
     add.onclick = async () => {
       add.disabled = true;
       try {
@@ -368,111 +380,74 @@ function renderSource() {
         toast(`Not added. ${error.message}`);
       }
     };
-    children.push(add);
+    text.append(add);
   }
-  $("source").replaceChildren(...children);
+  $("source").replaceChildren(cover(book, "thumb"), text);
 }
 
 /* ---------- Chart ---------- */
 
 function niceStep(range) {
-  const rough = range / 5;
+  const rough = range / 4;
   const power = 10 ** Math.floor(Math.log10(rough));
   return [1, 2, 2.5, 5, 10].map((m) => m * power).find((step) => step >= rough);
 }
 
-function drawdowns(curve) {
-  let peak = curve[0];
-  return curve.map((value) => {
-    peak = Math.max(peak, value);
-    return value / peak - 1;
-  });
-}
-
-function drawChart() {
+function drawChart(animate = false) {
   if (!result) return;
   const holder = $("chart");
   const { width, height } = holder.getBoundingClientRect();
   const { equity, benchmark, position, strategy_metrics: s, benchmark_metrics: b } = result;
   const last = equity.length - 1;
-  const plotWidth = width - 66;
-  const axis = 20;
-  const lossHeight = 56;
-  const stripHeight = 10;
-  const plotHeight = height - axis - lossHeight - stripHeight - 24;
-  const stripTop = plotHeight + 10;
-  const lossTop = stripTop + stripHeight + 10;
+  const plotWidth = width - 58;
+  const top = 8;
+  const bottom = height - 28;
 
   const values = [...equity, ...benchmark];
-  const step = niceStep(Math.max(...values) - Math.min(...values));
-  const low = Math.floor(Math.min(...values) / step) * step;
-  const high = Math.ceil(Math.max(...values) / step) * step;
+  const low = Math.min(...values);
+  const high = Math.max(...values);
+  const step = niceStep(high - low);
   const x = (t) => (t / last) * plotWidth;
-  const y = (value) => plotHeight - ((value - low) / (high - low)) * plotHeight;
-  const path = (curve, scale) =>
-    curve.map((value, t) => `${t ? "L" : "M"}${x(t).toFixed(1)} ${scale(value).toFixed(1)}`).join("");
+  const y = (value) => bottom - ((value - low) / (high - low)) * (bottom - top);
+  const path = (curve) => curve.map((value, t) => `${t ? "L" : "M"}${x(t).toFixed(1)} ${y(value).toFixed(1)}`).join("");
 
   const root = svg("svg", {
     viewBox: `0 0 ${width} ${height}`,
     role: "img",
     "aria-label":
       `Growth over three years. Strategy ${percent(s.total_return, true)}, buy and hold ${percent(b.total_return, true)}. ` +
-      `Worst strategy drawdown ${percent(s.max_drawdown)}.`,
-  });
+      `Worst strategy fall ${percent(s.max_drawdown)}.`,
+  }, svg("defs", {}, svg("linearGradient", { id: "under", x1: 0, y1: 0, x2: 0, y2: 1 },
+    svg("stop", { offset: 0, "stop-color": "#e0b152", "stop-opacity": 0.32 }),
+    svg("stop", { offset: 1, "stop-color": "#e0b152", "stop-opacity": 0 }))));
 
-  const count = Math.round((high - low) / step);
-  for (let i = 0; i <= count; i += 1) {
-    const value = low + i * step;
-    if (i < count && i % 2 === 0) {
-      root.append(svg("rect", { class: "band", x: 0, y: y(value + step), width: plotWidth, height: y(value) - y(value + step) }));
-    }
-    const label = percent(value - 1, true).replace(".0%", "%");
-    root.append(svg("text", { x: plotWidth + 8, y: clamp(y(value) + 4, 11, plotHeight) }, label));
+  for (let i = Math.ceil((low - 1) / step); 1 + i * step <= high; i += 1) {
+    const level = y(1 + i * step);
+    root.append(
+      svg("line", { class: i === 0 ? "par" : "grid", x1: 0, x2: plotWidth, y1: level, y2: level }),
+      svg("text", { x: plotWidth + 12, y: level + 4 }, percent(i * step, true).replace(".0%", "%")),
+    );
   }
-  root.append(svg("line", { class: "par", x1: 0, x2: plotWidth, y1: y(1), y2: y(1) }));
-
   for (let year = 0; year < 3; year += 1) {
-    const start = x((year * last) / 3);
-    if (year) root.append(svg("line", { class: "rule-line", x1: start, x2: start, y1: 0, y2: height - axis }));
-    root.append(svg("text", { x: start, y: height - 4 }, `Year ${year + 1}`));
+    root.append(svg("text", { x: x((year * last) / 3), y: height - 4 }, `Year ${year + 1}`));
   }
 
-  root.append(svg("path", { class: "hold", d: path(benchmark, y) }), svg("path", { class: "equity", d: path(equity, y) }));
-
-  for (let from = 1; from <= last;) {
-    let to = from;
-    while (to < last && position[to + 1] === position[from]) to += 1;
-    root.append(svg("rect", {
-      class: { 1: "long", 0: "flat", "-1": "short" }[position[from]],
-      x: x(from - 1),
-      y: stripTop,
-      width: x(to) - x(from - 1),
-      height: stripHeight,
-    }));
-    from = to + 1;
-  }
-
-  const losses = drawdowns(equity);
-  const deepest = Math.min(...losses, -0.01);
-  const lossY = (value) => lossTop + (value / deepest) * (lossHeight - 4);
   root.append(
-    svg("path", { class: "drawdown", d: `${path(losses, lossY)}L${x(last)} ${lossTop}L0 ${lossTop}Z` }),
-    svg("text", { x: plotWidth + 8, y: stripTop + 9 }, "Position"),
-    svg("text", { x: plotWidth + 8, y: lossTop + 12 }, "Drawdown"),
-    svg("text", { x: plotWidth + 8, y: lossTop + lossHeight - 4 }, percent(deepest)),
+    svg("path", { class: animate ? "fade" : "", fill: "url(#under)", d: `${path(equity)}L${x(last)} ${bottom}L0 ${bottom}Z` }),
+    svg("path", { class: "hold", d: path(benchmark) }),
+    svg("path", { class: animate ? "equity draw" : "equity", pathLength: 1, d: path(equity) }),
   );
 
-  const cursor = svg("line", { class: "cursor", y1: 0, y2: height - axis, visibility: "hidden" });
-  const dot = svg("circle", { class: "dot", r: 5, visibility: "hidden" });
-  root.append(cursor, dot);
+  const cursor = svg("line", { class: "cursor", y1: top, y2: bottom, visibility: "hidden" });
+  const point = svg("circle", { class: "dot", r: 7, visibility: "hidden" });
+  root.append(cursor, point);
   holder.replaceChildren(root);
 
   const read = (t) => {
-    const stance = { 1: "long", 0: "out of the market", "-1": "short" }[position[t]];
+    const stance = { 1: "invested", 0: "in cash", "-1": "short" }[position[t]];
     $("readout").replaceChildren(
       el("span", { className: "key" }, "Strategy ", el("b", { textContent: percent(equity[t] - 1, true) })),
       el("span", { className: "key hold" }, "Buy and hold ", el("b", { textContent: percent(benchmark[t] - 1, true) })),
-      el("span", {}, "Drawdown ", el("b", { textContent: percent(losses[t]) })),
       el("span", { className: "when", textContent: `Day ${t}, ${stance}` }),
     );
   };
@@ -483,35 +458,41 @@ function drawChart() {
     const t = clamp(Math.round((offset / plotWidth) * last), 0, last);
     cursor.setAttribute("x1", x(t));
     cursor.setAttribute("x2", x(t));
-    dot.setAttribute("cx", x(t));
-    dot.setAttribute("cy", y(equity[t]));
-    for (const mark of [cursor, dot]) mark.setAttribute("visibility", "visible");
+    point.setAttribute("cx", x(t));
+    point.setAttribute("cy", y(equity[t]));
+    for (const mark of [cursor, point]) mark.setAttribute("visibility", "visible");
     read(t);
   });
   root.addEventListener("pointerleave", () => {
-    for (const mark of [cursor, dot]) mark.setAttribute("visibility", "hidden");
+    for (const mark of [cursor, point]) mark.setAttribute("visibility", "hidden");
     read(last);
   });
 }
 
 /* ---------- Start ---------- */
 
-let debounce;
 $("controls").addEventListener("submit", (event) => event.preventDefault());
 $("controls").addEventListener("input", (event) => {
-  if (event.target.name === "strategy") {
-    selectStrategy(event.target.value);
+  if (event.target.name === "strategy") controls.lookback.value = currentStrategy().default_lookback;
+  if (event.target.type === "radio") {
+    runBacktest();
     return;
   }
   describeControls();
   clearTimeout(debounce);
-  debounce = setTimeout(runBacktest, 120);
+  debounce = setTimeout(() => runBacktest({ animate: false }), 120);
 });
 $("reroll").addEventListener("click", () => {
   seed = Math.floor(Math.random() * 1_000_000);
   runBacktest();
 });
-new ResizeObserver(drawChart).observe($("chart"));
+
+let chartWidth = 0;
+new ResizeObserver(([entry]) => {
+  if (entry.contentRect.width === chartWidth) return;
+  chartWidth = entry.contentRect.width;
+  drawChart();
+}).observe($("chart"));
 
 async function showRelease() {
   const { version, commit, environment, pod } = await api("/info");
@@ -528,13 +509,15 @@ async function startBench() {
   try {
     strategies = await api("/strategies");
   } catch (error) {
-    $("verdict").textContent = "The backtest did not load";
-    $("verdict-detail").textContent = `${error.message} Reload the page to try again.`;
+    $("verdict").textContent = `The strategies did not load. ${error.message} Reload the page to try again.`;
     return;
   }
-  $("strategies").replaceChildren(...strategies.map((s, i) => el("label", {},
+  $("strategies").append(...strategies.map((s, i) => el("label", { className: "strategy" },
     el("input", { type: "radio", name: "strategy", value: s.id, checked: i === 0 }),
-    el("span", { textContent: s.name }))));
+    el("div", { className: "strategy-card" },
+      picture(s.id),
+      el("p", { className: "name", textContent: s.name }),
+      el("p", { className: "rule", textContent: s.rule })))));
   readUrl();
   await runBacktest();
 }
