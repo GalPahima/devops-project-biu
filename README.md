@@ -1,20 +1,35 @@
-# DevOps Project - Reading List API
+# DevOps Project - Paper Edge
 
-This project is a FastAPI reading-list application with CI/CD from GitHub Actions
-to Docker Hub and AWS EKS. Deployments use separate `staging` and `production`
+Paper Edge is a reading list for algorithmic traders, with a bench to test the books'
+ideas on: pick a trading rule, run it on simulated prices, and add the book it comes
+from to the shelf. It is a FastAPI application with CI/CD from GitHub Actions to
+Docker Hub and AWS EKS. Deployments use separate `staging` and `production`
 namespaces, and the production deployment requires manual approval.
 
 ## API
 
-Interactive API documentation is available at `/docs`.
+The web page is at `/`, and interactive API documentation at `/docs`.
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/health` | Health check |
+| `GET` | `/healthz` | Health check (`/health` still answers, for older manifests) |
+| `GET` | `/info` | Version, commit, environment and pod that answered |
 | `GET` | `/books` | List books |
 | `POST` | `/books` | Create a book |
 | `GET` | `/books/{id}` | Get a book |
+| `PUT` | `/books/{id}` | Replace a book |
 | `DELETE` | `/books/{id}` | Delete a book |
+| `GET` | `/strategies` | List the trading rules and their source books |
+| `GET` | `/backtest` | Run one rule on three years of simulated daily prices |
+
+A book has a `title`, an `author`, an optional `year` (0 to the current year) and `read`.
+
+Backtest prices are simulated, not market data. The same `seed` always gives the same
+prices. A signal seen at one close earns the next day's return, and every trade pays
+`cost_bps`.
+
+The page is plain HTML, CSS and JavaScript in `app/static`, with no build step. It uses
+the [Archivo](https://github.com/Omnibus-Type/Archivo) font under the SIL Open Font License.
 
 The application listens on port `8000`.
 
@@ -60,7 +75,7 @@ pip install -r requirements.txt -r requirements-dev.txt
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 ```
 
-Open `http://localhost:8000/docs`. Without `DATABASE_URL`, the app uses in-memory
+Open `http://localhost:8000`. Without `DATABASE_URL`, the app uses in-memory
 storage. With `DATABASE_URL`, it uses PostgreSQL.
 
 Run the local quality checks:
@@ -100,6 +115,12 @@ terraform apply -auto-approve
 aws eks update-kubeconfig --name devops-biu --region us-east-1
 kubectl create namespace staging
 kubectl create namespace production
+for NS in staging production; do
+  PW=$(openssl rand -hex 16)
+  kubectl create secret generic db -n $NS \
+    --from-literal=password=$PW \
+    --from-literal=url=postgresql://postgres:$PW@postgres:5432/books
+done
 kubectl get nodes
 ```
 
@@ -117,7 +138,7 @@ terraform destroy -auto-approve
 ## Rollback
 
 The rollback workflow accepts `staging` or `production` and an existing full Git
-SHA already published on Docker Hub.
+SHA already published on Docker Hub. It applies the manifests from that same commit.
 
 ```bash
 gh workflow run rollback.yml \

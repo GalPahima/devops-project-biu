@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paper Edge: trading books, tested</title>
+  <meta name="description" content="A reading list for algorithmic traders, and a bench to test the books' ideas on.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <h1>Paper Edge</h1>
+    <p class="tagline">Read the idea, then test it.</p>
+    <nav aria-label="Page">
+      <a href="#bench">Backtest</a>
+      <a href="#shelf">Shelf</a>
+      <a href="/docs">API docs</a>
+    </nav>
+    <p class="release" id="release"></p>
+  </header>
+
+  <main>
+    <section class="sheet bench" id="bench" aria-labelledby="verdict">
+      <form id="controls" class="controls">
+        <fieldset>
+          <legend>Strategy</legend>
+          <div class="choices" id="strategies"></div>
+        </fieldset>
+        <fieldset>
+          <legend>Market</legend>
+          <div class="choices">
+            <label><input type="radio" name="market" value="trending" checked><span>Trending</span></label>
+            <label><input type="radio" name="market" value="ranging"><span>Ranging</span></label>
+            <label><input type="radio" name="market" value="stressed"><span>Stressed</span></label>
+          </div>
+        </fieldset>
+        <p class="rule" id="rule"></p>
+        <div class="dials">
+          <label class="dial">
+            <span>Lookback <output id="lookback-value"></output></span>
+            <input type="range" name="lookback" min="10" max="200" step="5" value="60">
+          </label>
+          <label class="dial">
+            <span>Trading cost <output id="cost-value"></output></span>
+            <input type="range" name="cost_bps" min="0" max="50" step="1" value="5">
+          </label>
+          <label class="check"><input type="checkbox" name="allow_short"> Allow short positions</label>
+          <button type="button" class="button" id="reroll">New price history</button>
+        </div>
+      </form>
+
+      <div class="result" id="result" aria-busy="true">
+        <div class="verdict" aria-live="polite">
+          <h2 id="verdict">Running the backtest…</h2>
+          <p id="verdict-detail"></p>
+        </div>
+
+        <figure>
+          <figcaption class="readout" id="readout"></figcaption>
+          <div class="chart" id="chart"></div>
+        </figure>
+
+        <div class="evidence">
+          <table class="metrics">
+            <thead><tr><th scope="col">After costs</th><th scope="col">Strategy</th><th scope="col">Buy and hold</th></tr></thead>
+            <tbody id="metrics"></tbody>
+          </table>
+          <aside class="source" id="source" aria-label="Where the idea comes from"></aside>
+        </div>
+        <p class="note">Prices are simulated, not market data. History <span id="seed"></span> always produces the same prices, so any result can be repeated.</p>
+      </div>
+    </section>
+
+    <section class="sheet shelf" id="shelf" aria-labelledby="shelf-title">
+      <div class="shelf-head">
+        <h2 id="shelf-title">Shelf</h2>
+        <p id="shelf-count"></p>
+        <button type="button" class="button primary" id="add">Add a book</button>
+      </div>
+      <div class="choices filter" role="group" aria-label="Show">
+        <label><input type="radio" name="filter" value="all" checked><span>All</span></label>
+        <label><input type="radio" name="filter" value="unread"><span>To read</span></label>
+        <label><input type="radio" name="filter" value="read"><span>Read</span></label>
+      </div>
+      <ul class="books" id="books"></ul>
+      <div class="empty" id="empty" hidden></div>
+    </section>
+  </main>
+
+  <dialog id="book-dialog" aria-labelledby="dialog-title">
+    <form id="book-form" novalidate>
+      <h2 id="dialog-title">Add a book</h2>
+      <label>Title <input name="title" maxlength="200" required autocomplete="off"></label>
+      <label>Author <input name="author" maxlength="100" required autocomplete="off"></label>
+      <label>Year <span class="hint">optional</span> <input name="year" type="number" min="0" step="1" inputmode="numeric"></label>
+      <label class="check"><input name="read" type="checkbox"> I have read it</label>
+      <p class="form-error" id="form-error" role="alert"></p>
+      <div class="actions">
+        <button type="button" class="button" id="cancel">Cancel</button>
+        <button type="submit" class="button primary" id="save">Add book</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript><p class="note">Paper Edge needs JavaScript. The API works without it: see <a href="/docs">the API docs</a>.</p></noscript>
+</body>
+</html>
