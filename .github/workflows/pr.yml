@@ -45,7 +45,26 @@ jobs:
     needs: image-build
     runs-on: ubuntu-latest
     steps:
-      - run: echo "TODO Task 8 - run image + Postgres, integration tests"
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: container-image
+          path: /tmp
+      - run: docker load --input /tmp/devops-project-biu-image.tar
+      - name: Start Postgres and the API
+        run: |
+          docker network create it
+          docker run -d --name db --network it -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=books postgres:17-alpine
+          timeout 60 sh -c 'until docker exec db pg_isready -U postgres -h 127.0.0.1; do sleep 2; done'
+          docker run -d --name api --network it -p 8000:8000 -e DATABASE_URL=postgresql://postgres:ci-only@db:5432/books galpah/devops_bar-ilan:${{ github.sha }}
+          curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/health
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pytest pytest-cov httpx
+      - run: BASE_URL=http://localhost:8000 pytest tests/integration --no-cov
+      - if: failure()
+        run: docker logs api
 
   security:
     needs: image-build

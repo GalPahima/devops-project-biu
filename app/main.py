@@ -1,16 +1,34 @@
-from typing import Annotated
+import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+from typing import Annotated, cast
 
-from fastapi import Depends, FastAPI, HTTPException, Response, status
+import asyncpg
+from fastapi import Depends, FastAPI, HTTPException, Request, Response, status
 
 from app.models import Book, BookCreate
-from app.storage import InMemoryStorage, Storage
-
-app = FastAPI(title="Reading List API", version="0.1.0")
-_storage = InMemoryStorage()
+from app.storage import InMemoryStorage, PostgresStorage, Storage
 
 
-def get_storage() -> Storage:
-    return _storage
+@asynccontextmanager
+async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    url = os.getenv("DATABASE_URL")
+    if not url:
+        yield
+        return
+    async with asyncpg.create_pool(url) as pool:
+        storage = PostgresStorage(pool)
+        await storage.init_schema()
+        application.state.storage = storage
+        yield
+
+
+app = FastAPI(title="Reading List API", version="0.1.0", lifespan=lifespan)
+app.state.storage = InMemoryStorage()
+
+
+def get_storage(request: Request) -> Storage:
+    return cast(Storage, request.app.state.storage)
 
 
 StorageDep = Annotated[Storage, Depends(get_storage)]
@@ -22,25 +40,25 @@ def health() -> dict[str, str]:
 
 
 @app.get("/books", response_model=list[Book])
-def list_books(storage: StorageDep) -> list[Book]:
-    return storage.list()
+async def list_books(storage: StorageDep) -> list[Book]:
+    return await storage.list()
 
 
 @app.post("/books", response_model=Book, status_code=status.HTTP_201_CREATED)
-def add_book(data: BookCreate, storage: StorageDep) -> Book:
-    return storage.add(data)
+async def add_book(data: BookCreate, storage: StorageDep) -> Book:
+    return await storage.add(data)
 
 
 @app.get("/books/{book_id}", response_model=Book)
-def get_book(book_id: int, storage: StorageDep) -> Book:
-    book = storage.get(book_id)
+async def get_book(book_id: int, storage: StorageDep) -> Book:
+    book = await storage.get(book_id)
     if book is None:
         raise HTTPException(status_code=404, detail="Book not found")
     return book
 
 
 @app.delete("/books/{book_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_book(book_id: int, storage: StorageDep) -> Response:
-    if not storage.delete(book_id):
+async def delete_book(book_id: int, storage: StorageDep) -> Response:
+    if not await storage.delete(book_id):
         raise HTTPException(status_code=404, detail="Book not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

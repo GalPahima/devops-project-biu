@@ -1,0 +1,50 @@
+import asyncio
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.models import BookCreate
+from app.storage import InMemoryStorage, PostgresStorage
+
+ROW = {"id": 1, "title": "Dune", "author": "Frank Herbert", "read": False}
+
+
+class FakePool:
+    async def __aenter__(self) -> "FakePool":
+        return self
+
+    async def __aexit__(self, *args: object) -> None:
+        return None
+
+    async def execute(self, query: str, *args: Any) -> str:
+        return "DELETE 1" if args == (1,) else "DELETE 0"
+
+    async def fetch(self, query: str) -> list[dict[str, Any]]:
+        return [ROW]
+
+    async def fetchrow(self, query: str, *args: Any) -> dict[str, Any] | None:
+        return None if args == (99,) else ROW
+
+
+def test_postgres_storage() -> None:
+    async def scenario() -> None:
+        storage = PostgresStorage(FakePool())
+        await storage.init_schema()
+        assert [b.id for b in await storage.list()] == [1]
+        assert (await storage.add(BookCreate(title="Dune", author="Frank Herbert"))).id == 1
+        assert await storage.get(1) is not None
+        assert await storage.get(99) is None
+        assert await storage.delete(1) is True
+        assert await storage.delete(99) is False
+
+    asyncio.run(scenario())
+
+
+def test_database_url_selects_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("DATABASE_URL", "postgresql://fake")
+    monkeypatch.setattr("asyncpg.create_pool", lambda url: FakePool())
+    with TestClient(app) as client:
+        assert client.get("/books").json() == [ROW]
+    app.state.storage = InMemoryStorage()
