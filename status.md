@@ -16,7 +16,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 | A. Skeleton | 1–3 | ✅ Done |
 | B. First delivery | 4–6 | 🟡 In progress (Task 4 checks passed; awaiting merge) |
 | C. Hardening | 7–10 | ⬜ |
-| D. Clean up + present | 11 | ⬜ |
+| D. Clean up + present | 11 | 🟡 In progress |
 
 ---
 
@@ -147,6 +147,9 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [ ] `terraform destroy` cluster; verify AWS bill shows nothing running
 - [ ] Rotate / delete AWS access keys
 - [ ] 5-minute demo: issue → branch → PR → checks → approve → merge → live change → blocked vulnerability → rollback
+
+### Task 11 – Presentation 🟡
+- [x] README delivery flow, endpoints, local run, cluster creation/destruction, and rollback documented
 
 ---
 
