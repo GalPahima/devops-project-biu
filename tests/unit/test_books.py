@@ -50,7 +50,14 @@ def test_delete_missing_returns_404(client: TestClient) -> None:
 
 @pytest.mark.parametrize(
     "payload",
-    [{}, {"title": "", "author": "X"}, {"title": "X"}, {"title": "X", "author": ""}],
+    [
+        {},
+        {"title": "", "author": "X"},
+        {"title": "X"},
+        {"title": "X", "author": ""},
+        {"title": "A" * 201, "author": "X"},
+        {"title": "X", "author": "A" * 101},
+    ],
 )
 def test_invalid_payload_returns_422(client: TestClient, payload: dict[str, str]) -> None:
     assert client.post("/books", json=payload).status_code == 422

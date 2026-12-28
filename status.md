@@ -133,7 +133,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ## Phase C – Hardening ⬜
 
-- [ ] **Task 7** – More unit tests, pre-commit hooks
+- [x] **Task 7** – More unit tests, pre-commit hooks
 - [ ] **Task 8** – PostgreSQL storage (`asyncpg`), integration tests on image + Postgres
 - [ ] **Task 9** – Trivy, pip-audit, Bandit, CodeQL, dependency review, secret scanning; pin dependencies
 - [ ] **Task 10** – Staging → production (GitHub environment, manual approval) + rollback workflow
