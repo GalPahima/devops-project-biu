@@ -8,7 +8,7 @@ from app.main import app
 from app.models import BookCreate
 from app.storage import InMemoryStorage, PostgresStorage
 
-ROW = {"id": 1, "title": "Dune", "author": "Frank Herbert", "read": False}
+ROW = {"id": 1, "title": "Dune", "author": "Frank Herbert", "year": 1965, "read": False}
 
 
 class FakePool:
@@ -25,7 +25,7 @@ class FakePool:
         return [ROW]
 
     async def fetchrow(self, query: str, *args: Any) -> dict[str, Any] | None:
-        return None if args == (99,) else ROW
+        return None if args[0] == 99 else ROW
 
 
 def test_postgres_storage() -> None:
@@ -36,6 +36,9 @@ def test_postgres_storage() -> None:
         assert (await storage.add(BookCreate(title="Dune", author="Frank Herbert"))).id == 1
         assert await storage.get(1) is not None
         assert await storage.get(99) is None
+        book = BookCreate(title="Dune", author="Frank Herbert")
+        assert await storage.update(1, book) is not None
+        assert await storage.update(99, book) is None
         assert await storage.delete(1) is True
         assert await storage.delete(99) is False
 

@@ -67,7 +67,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ### Task 1 – FastAPI app ✅
 - `app/models.py` (Pydantic), `app/storage.py` (`Storage` Protocol + `InMemoryStorage`), `app/main.py` (`Annotated` `StorageDep`)
-- Endpoints: `GET /health`, `GET/POST /books`, `GET/DELETE /books/{id}`
+- Endpoints: `GET /healthz`, `GET/POST /books`, `GET/PUT/DELETE /books/{id}`; `year` field and `Location` header added in 1.0.0
 - 10 unit tests, coverage 98%, ruff + mypy (strict) clean
 - Fixed: ruff B008 → `Annotated[..., Depends()]`
 - Fixed: `.venv`/cache files were tracked → untracked, `.gitignore` corrected
@@ -121,8 +121,8 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ### Task 6 – EKS + deploy
 - [x] `infra/cluster/`: VPC + EKS (create/destroy per session)
-- [x] `deploy/` kustomize base: Deployment, Service (LoadBalancer), probes on `/health`
-- [x] `merge.yml` deploy + smoke-test (`curl /health`)
+- [x] `deploy/` kustomize base: Deployment, Service (LoadBalancer), probes on `/healthz`
+- [x] `merge.yml` deploy + smoke-test (`/healthz`, then create, read and delete a book)
 - Done when: a merge changes the live API
 
 ---
@@ -143,6 +143,11 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [ ] `terraform destroy` cluster; verify AWS bill shows nothing running
 - [ ] Rotate / delete AWS access keys
 - [ ] 5-minute demo: issue → branch → PR → checks → approve → merge → live change → blocked vulnerability → rollback
+
+### Web app (1.0.0)
+- [x] Paper Edge page at `/`: shelf (books CRUD) and backtest bench (`/strategies`, `/backtest`), running release from `/info`
+- [x] Dependabot version updates (`.github/dependabot.yml`)
+- [ ] Merge, then check staging and production
 
 ### Task 11 – Presentation 🟡
 - [x] Demo pipeline rehearsed: merge → approve → live change → production rollback → restore (rollback done 3m21s after merge start)
