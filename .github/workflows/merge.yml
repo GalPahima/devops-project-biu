@@ -42,14 +42,13 @@ jobs:
           IMAGE: galpah/devops_bar-ilan:${{ github.sha }}
         run: echo "image=$IMAGE" >> "$GITHUB_OUTPUT"
 
-  deploy:
+  staging:
     needs: image-push
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "TODO Task 5-6 - deploy ${{ github.sha }} to EKS"
-
-  smoke-test:
-    needs: deploy
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "TODO Task 6 - curl /health on the live service"
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+      image_tag: ${{ github.sha }}
+    secrets: inherit

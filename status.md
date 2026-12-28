@@ -124,9 +124,9 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [x] `AWS_ROLE_ARN` in GitHub; no AWS keys in GitHub
 
 ### Task 6 – EKS + deploy
-- [ ] `infra/cluster/`: VPC + EKS (create/destroy per session)
-- [ ] `deploy/` kustomize base: Deployment, Service (LoadBalancer), probes on `/health`
-- [ ] `merge.yml` deploy + smoke-test (`curl /health`)
+- [x] `infra/cluster/`: VPC + EKS (create/destroy per session)
+- [x] `deploy/` kustomize base: Deployment, Service (LoadBalancer), probes on `/health`
+- [x] `merge.yml` deploy + smoke-test (`curl /health`)
 - Done when: a merge changes the live API
 
 ---
