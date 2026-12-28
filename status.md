@@ -1,6 +1,6 @@
 # DevOps Project – Status
 
-**Last updated:** Task 4 checks passed in PR #14 · **Next:** Merge Task 4 and verify the Docker Hub tag; then Task 5
+**Last updated:** Task 5 AWS bootstrap complete · **Next:** Task 6 EKS and deployment
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
 **Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
@@ -111,7 +111,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [x] `merge.yml` image-push: authenticate with GitHub secrets and push `galpah/devops_bar-ilan:<sha>`; expose image ref as a job output
 - [x] GitHub Actions secrets `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` are configured (names verified; values not read)
 - [x] PR #14: Buildx image build and artifact upload passed; lint, unit tests (3.12/3.13), required placeholder jobs, and `approve` passed
-- [ ] After merge, verify the SHA tag exists on Docker Hub
+- [x] After merge, verify the SHA tag exists on Docker Hub
 
 **Validation/blockers**
 - Workflow YAML parses; `git diff --check` passes. GitHub Actions Buildx successfully built the PR image and uploaded its artifact.
@@ -120,8 +120,8 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - AWS CLI currently rejects local credentials (`InvalidClientTokenId`), so bootstrap/cluster operations cannot be run until credentials are repaired. No AWS resources were created.
 
 ### Task 5 – AWS OIDC + Terraform bootstrap
-- [ ] `infra/bootstrap/`: S3 state bucket, GitHub OIDC provider, IAM role (trust `repo:GalPahima/devops-project-biu:ref:refs/heads/main`)
-- [ ] `AWS_ROLE_ARN` in GitHub; no AWS keys in GitHub
+- [x] `infra/bootstrap/`: S3 state bucket, GitHub OIDC provider, IAM role (trust `repo:GalPahima/devops-project-biu:ref:refs/heads/main`)
+- [x] `AWS_ROLE_ARN` in GitHub; no AWS keys in GitHub
 
 ### Task 6 – EKS + deploy
 - [ ] `infra/cluster/`: VPC + EKS (create/destroy per session)
