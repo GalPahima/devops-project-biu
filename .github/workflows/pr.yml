@@ -50,8 +50,31 @@ jobs:
   security:
     needs: image-build
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     steps:
-      - run: echo "TODO Task 9 - Trivy, pip-audit, Bandit, dependency review"
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: container-image
+          path: /tmp
+      - run: docker load --input /tmp/devops-project-biu-image.tar
+      - uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: galpah/devops_bar-ilan:${{ github.sha }}
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pip-audit bandit
+      - run: pip-audit -r requirements.txt
+      - run: bandit -r app --exit-zero
+      - uses: actions/dependency-review-action@v5.0.1
+        with:
+          fail-on-severity: high
 
   approve:
     needs: [integration-tests, security]
