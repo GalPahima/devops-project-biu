@@ -1,6 +1,6 @@
 # DevOps Project – Status
 
-**Last updated:** Tasks 1–10 complete, presentation docs merged · **Next:** demo rehearsal and presentation
+**Last updated:** 29 Dec – all tasks built, demo pipeline rehearsed · **Next:** presentation, then teardown
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
 **Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
@@ -16,7 +16,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 | A. Skeleton | 1–3 | ✅ Done |
 | B. First delivery | 4–6 | ✅ Done |
 | C. Hardening | 7–10 | ✅ Done |
-| D. Clean up + present | 11 | 🟡 In progress |
+| D. Clean up + present | 11 | 🟡 Ready to present; teardown afterwards |
 
 ---
 
@@ -98,7 +98,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - Auto-merge disabled by default → enabled
 
 **Open (low priority)**
-- [ ] Set app **Contents** back to **Read-only** (no longer needed) → accept on installation page
+- [x] Set app **Contents** back to **Read-only**
 - [x] Verify `tests/unit/.gitignore` is gone: `git ls-files tests/unit`
 
 ---
@@ -145,6 +145,8 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [ ] 5-minute demo: issue → branch → PR → checks → approve → merge → live change → blocked vulnerability → rollback
 
 ### Task 11 – Presentation 🟡
+- [x] Demo pipeline rehearsed: merge → approve → live change → production rollback → restore (rollback done 3m21s after merge start)
+- [x] Demo PR #22 (vulnerable dependency) open and blocked by `security` – never merge it
 - [x] README delivery flow, endpoints, local run, cluster creation/destruction, and rollback documented
 
 ---
