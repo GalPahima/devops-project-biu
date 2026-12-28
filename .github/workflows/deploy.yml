@@ -1,0 +1,47 @@
+name: deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      NAMESPACE: ${{ inputs.environment }}
+      IMAGE: galpah/devops_bar-ilan:${{ inputs.image_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+      - run: aws eks update-kubeconfig --name devops-biu --region us-east-1
+      - name: Deploy
+        run: |
+          cd "deploy/overlays/$NAMESPACE"
+          kustomize edit set image "galpah/devops_bar-ilan=$IMAGE"
+          kubectl apply -k .
+          kubectl rollout status deployment/api -n "$NAMESPACE" --timeout=180s
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 40); do
+            HOST=$(kubectl get svc api -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+            if [ -n "$HOST" ] && curl -fsS "http://$HOST/health"; then
+              echo " live at http://$HOST"
+              exit 0
+            fi
+            sleep 15
+          done
+          exit 1
