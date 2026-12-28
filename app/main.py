@@ -23,7 +23,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         yield
 
 
-app = FastAPI(title="Reading List API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Reading List API", version="0.2.0", lifespan=lifespan)
 app.state.storage = InMemoryStorage()
 
 
