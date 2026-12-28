@@ -134,7 +134,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 ## Phase C – Hardening ⬜
 
 - [x] **Task 7** – More unit tests, pre-commit hooks
-- [ ] **Task 8** – PostgreSQL storage (`asyncpg`), integration tests on image + Postgres
+- [x] **Task 8** – PostgreSQL storage (`asyncpg`), integration tests on image + Postgres
 - [x] **Task 9** – Trivy, pip-audit, Bandit, CodeQL, dependency review, secret scanning; pin dependencies
 - [x] **Task 10** – Staging → production (GitHub environment, manual approval) + rollback workflow
   - OIDC trust must also allow `environment:staging` / `environment:production`
