@@ -19,12 +19,12 @@ jobs:
     needs: checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
 
       - name: Build image without pushing
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7
         with:
           context: .
           push: false
@@ -35,7 +35,7 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Upload image artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: container-image
           path: /tmp/devops-project-biu-image.tar
@@ -46,8 +46,8 @@ jobs:
     needs: image-build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: container-image
           path: /tmp
@@ -59,7 +59,7 @@ jobs:
           timeout 60 sh -c 'until docker exec db pg_isready -U postgres -h 127.0.0.1; do sleep 2; done'
           docker run -d --name api --network it -p 8000:8000 -e DATABASE_URL=postgresql://postgres:ci-only@db:5432/books -e PRICES_URI=/fixtures/prices.csv -v "$PWD/tests/fixtures:/fixtures:ro" galpah/devops_bar-ilan:${{ github.sha }}
           curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/healthz
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install pytest pytest-cov httpx
@@ -74,8 +74,8 @@ jobs:
       contents: read
       pull-requests: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: container-image
           path: /tmp
@@ -86,7 +86,7 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install pip-audit bandit
@@ -103,7 +103,7 @@ jobs:
     steps:
       - name: Get pr-reviewer app token
         id: app
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.REVIEWER_APP_ID }}
           private-key: ${{ secrets.REVIEWER_APP_PRIVATE_KEY }}
