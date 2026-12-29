@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Annotated, Any, cast
 
 import asyncpg
+import boto3
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -34,7 +35,9 @@ async def metrics_publisher(metrics: Metrics) -> AsyncIterator[None]:
     if not namespace:
         yield
         return
-    task = asyncio.create_task(publish_forever(metrics, namespace, environment_name()))
+    # Created here, not in the task, so a wrong setup stops the deployment instead of hiding.
+    client = boto3.client("cloudwatch")
+    task = asyncio.create_task(publish_forever(client, metrics, namespace, environment_name()))
     yield
     task.cancel()
 
