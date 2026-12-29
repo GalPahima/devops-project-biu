@@ -28,3 +28,5 @@ class ReleaseInfo(BaseModel):
     commit: str
     environment: str
     pod: str
+    prices_from: str
+    prices_until: date

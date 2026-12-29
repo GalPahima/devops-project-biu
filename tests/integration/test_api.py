@@ -32,6 +32,7 @@ def test_app_routes() -> None:
         assert client.get("/healthz").json() == {"status": "ok"}
         assert "Paper Edge" in client.get("/").text
         assert client.get("/info").json()["commit"] != "dev"
-        strategy = client.get("/strategies").json()[0]["id"]
-        result = client.get("/backtest", params={"strategy": strategy}).json()
-        assert len(result["equity"]) == len(result["price"])
+        asset = client.get("/assets").json()[0]["id"]
+        result = client.get("/simulate", params={"asset": asset, "from_year": 2023}).json()
+        assert [outcome["id"] for outcome in result["outcomes"]] == ["once", "monthly", "mix"]
+        assert result["months"] == 36

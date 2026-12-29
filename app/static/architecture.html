@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paper Edge: how it's built</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <style>
+    @font-face { font-family: Archivo; src: url("fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
+    :root { color-scheme: dark; --glass: #0c2b21; --raised: #14392d; --edge: #2b5a49; --brass: #e0b152; --light: #f7f0dc; --ink: #10241c; --mist: #a9c4b6; }
+    * { box-sizing: border-box; }
+    body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; padding: 1.25rem clamp(1rem, 3vw, 2.5rem); background: var(--glass); color: var(--light); font: 400 1rem/1.5 Archivo, "Helvetica Neue", Arial, sans-serif; }
+    header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; }
+    h1 { margin: 0; font-size: clamp(1.375rem, 2.4vw, 2rem); font-weight: 300; font-stretch: 120%; letter-spacing: -0.02em; }
+    a { color: var(--mist); }
+    .scroll { flex: 1; display: grid; align-items: center; overflow-x: auto; }
+    svg { display: block; width: 100%; min-width: 56rem; max-height: calc(100vh - 13rem); }
+    text { fill: var(--light); font-size: 16px; text-anchor: middle; }
+    .sub, .frame-name, .edge-name { fill: var(--mist); font-size: 13.5px; }
+    .frame-name, .edge-name { text-anchor: start; }
+    .frame { fill: none; stroke: var(--edge); stroke-width: 1.5; }
+    .frame.cluster { stroke-dasharray: 5 6; }
+    .edge { fill: none; stroke: var(--mist); stroke-width: 1.75; opacity: 0.55; marker-end: url(#arrow); }
+    .node { cursor: pointer; outline: none; }
+    .node rect { fill: var(--raised); stroke: var(--edge); stroke-width: 1.5; }
+    .node .name { font-weight: 600; }
+    .node:hover rect, .node:focus-visible rect { stroke: var(--brass); }
+    .node, .edge, .edge-name { transition: opacity 0.3s; }
+    .focused .node:not(.on), .focused .edge-name { opacity: 0.35; }
+    .focused .edge:not(.on) { opacity: 0.12; }
+    .node.on rect { fill: var(--light); stroke: var(--light); }
+    .node.on .name { fill: var(--ink); }
+    .node.on .sub { fill: #4b5f54; }
+    .edge.on { stroke: var(--brass); stroke-width: 3; opacity: 1; marker-end: url(#arrow-on); }
+    #arrow path { fill: var(--mist); }
+    #arrow-on path { fill: var(--brass); }
+    .panel { display: flex; align-items: center; justify-content: space-between; gap: 1rem 2rem; min-height: 6.5rem; padding-top: 1rem; border-top: 1px solid var(--edge); }
+    .panel h2 { margin: 0; font-size: 1.25rem; font-weight: 600; }
+    .panel p { margin: 0.15rem 0 0; max-width: 75ch; color: var(--mist); font-size: 1.0625rem; }
+    .steps { display: flex; gap: 0.6rem; }
+    button { min-height: 2.75rem; padding: 0.5rem 1.25rem; border: 1px solid var(--edge); border-radius: 99px; background: none; color: inherit; font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer; }
+    button.main { border-color: var(--brass); background: var(--brass); color: var(--ink); }
+    button:disabled { opacity: 0.4; cursor: default; }
+    button:focus-visible, a:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+    @media (max-width: 44rem) { .panel { flex-direction: column; align-items: start; } }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>From a commit to production</h1>
+    <a href="/">Back to the app</a>
+  </header>
+
+  <div class="scroll">
+    <svg id="diagram" viewBox="0 0 1260 630" role="group" aria-label="Architecture of the lab">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker>
+        <marker id="arrow-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="12" markerHeight="12" markerUnits="userSpaceOnUse" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker>
+      </defs>
+      <rect class="frame" x="190" y="30" width="590" height="160" rx="14"/>
+      <text class="frame-name" x="208" y="56">GitHub Actions</text>
+      <rect class="frame" x="190" y="235" width="1060" height="380" rx="14"/>
+      <text class="frame-name" x="208" y="598">AWS, us-east-1</text>
+      <rect class="frame cluster" x="395" y="280" width="600" height="315" rx="14"/>
+      <text class="frame-name" x="413" y="306">EKS cluster (Kubernetes)</text>
+      <text class="edge-name" x="1003" y="538">read only</text>
+    </svg>
+  </div>
+
+  <section class="panel">
+    <div aria-live="polite">
+      <h2 id="title"></h2>
+      <p id="text"></p>
+    </div>
+    <div class="steps">
+      <button type="button" id="back">Back</button>
+      <button type="button" id="next" class="main">Follow a deployment</button>
+    </div>
+  </section>
+
+  <script>
+    const NODES = [
+      { id: "dev", x: 10, y: 90, w: 130, h: 76, name: "Developer", sub: "git push", text: "Every change starts on its own branch. Nobody can push straight to main." },
+      { id: "pr", x: 208, y: 90, w: 120, h: 76, name: "Pull request", sub: "to main", text: "The only way into main. It merges only when every required check is green." },
+      { id: "checks", x: 350, y: 90, w: 120, h: 76, name: "Checks", sub: "test and scan", text: "Lint, unit tests, integration tests against the real image, then Trivy, pip-audit, CodeQL and dependency review." },
+      { id: "build", x: 492, y: 90, w: 120, h: 76, name: "Build", sub: "on merge", text: "Builds one image and tags it with the commit SHA. The same image goes to staging and then to production." },
+      { id: "deploy", x: 634, y: 90, w: 120, h: 76, name: "Deploy", sub: "kubectl", text: "Applies the Kubernetes files, waits for the rollout, then runs a smoke test. A rollback uses this same job." },
+      { id: "hub", x: 830, y: 90, w: 130, h: 76, name: "Docker Hub", sub: "image registry", text: "Stores every image, tagged by commit. Any earlier version can be deployed again in about a minute." },
+      { id: "users", x: 1100, y: 90, w: 130, h: 76, name: "Users", sub: "web browser", text: "Pick a market and a period, and compare three simple ways to invest." },
+      { id: "role", x: 208, y: 350, w: 135, h: 84, name: "Deploy role", sub: "OIDC, no keys", text: "GitHub proves who it is and gets credentials that expire. No AWS key is stored in GitHub, and the role reaches only two namespaces." },
+      { id: "staging", x: 415, y: 340, w: 175, h: 104, name: "Staging", sub: "2 app pods, database", text: "The new version runs here first. If its smoke test fails, production is never touched." },
+      { id: "gate", x: 625, y: 355, w: 105, h: 74, name: "Approval", sub: "a person", text: "The pipeline stops here until a person approves the production deployment in GitHub." },
+      { id: "production", x: 765, y: 340, w: 210, h: 104, name: "Production", sub: "2 app pods, database", text: "Pods are replaced one at a time, only after the new one reports healthy, so users see no downtime." },
+      { id: "lb", x: 1100, y: 350, w: 130, h: 84, name: "Load balancer", sub: "public entry", text: "The only public way into the app. The pods and the database stay on private networks." },
+      { id: "s3", x: 1100, y: 490, w: 130, h: 84, name: "Amazon S3", sub: "price data", text: "A private bucket with real prices from 2020 to 2025. Each pod loads the file once at startup, with a role that can read only that file." },
+      { id: "terraform", x: 10, y: 490, w: 130, h: 84, name: "Terraform", sub: "infrastructure", text: "The network, the cluster, the bucket and the roles are all code. One command creates them, and one removes them." },
+    ];
+    const EDGES = [
+      { ends: ["dev", "pr"], d: "M140 128H206" },
+      { ends: ["pr", "checks"], d: "M328 128H348" },
+      { ends: ["checks", "build"], d: "M470 128H490" },
+      { ends: ["build", "deploy"], d: "M612 128H632" },
+      { ends: ["build", "hub"], d: "M552 90V70Q552 60 562 60H885Q895 60 895 70V88" },
+      { ends: ["deploy", "role"], d: "M694 166V202Q694 212 684 212H285Q275 212 275 222V348" },
+      { ends: ["role", "staging"], d: "M343 392H413" },
+      { ends: ["staging", "gate"], d: "M590 392H623" },
+      { ends: ["gate", "production"], d: "M730 392H763" },
+      { ends: ["hub", "staging", "production"], d: "M895 166V278" },
+      { ends: ["users", "lb"], d: "M1165 166V348" },
+      { ends: ["lb", "production"], d: "M1100 392H977" },
+      { ends: ["s3", "production"], d: "M1100 548H880Q870 548 870 538V446" },
+      { ends: ["s3", "staging"], d: "M1100 548H512Q502 548 502 538V446" },
+      { ends: ["terraform"], d: "M140 532H188" },
+    ];
+    const STEPS = [
+      { name: "Push a change", nodes: ["dev", "pr"], text: "One small change on a branch, opened as a pull request." },
+      { name: "Test and scan", nodes: ["pr", "checks"], text: "Tests and security scans run on the exact image that would ship. A red check blocks the merge." },
+      { name: "Build once", nodes: ["checks", "build", "hub"], text: "The merge builds one image, tags it with the commit SHA and stores it on Docker Hub." },
+      { name: "Sign in without keys", nodes: ["build", "deploy", "role"], text: "The deploy job swaps its GitHub identity for short-lived AWS credentials." },
+      { name: "Staging first", nodes: ["role", "staging", "hub", "s3"], text: "The cluster pulls the image, the app loads its prices from S3, and a smoke test runs." },
+      { name: "A person approves", nodes: ["staging", "gate"], text: "Everything so far was automatic. Production waits for a person." },
+      { name: "Live", nodes: ["gate", "production", "lb", "users"], text: "Pods are replaced one at a time. Refresh the app and the change is there." },
+    ];
+
+    const $ = (id) => document.getElementById(id);
+    const diagram = $("diagram");
+    function svg(tag, attributes, ...children) {
+      const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+      node.append(...children);
+      return node;
+    }
+
+    for (const edge of EDGES) diagram.append(edge.view = svg("path", { class: "edge", d: edge.d }));
+    for (const node of NODES) {
+      const middle = node.x + node.w / 2;
+      const center = node.y + node.h / 2;
+      node.view = svg("g", { class: "node", tabindex: 0, role: "button", "aria-label": node.name },
+        svg("rect", { x: node.x, y: node.y, width: node.w, height: node.h, rx: 12 }),
+        svg("text", { class: "name", x: middle, y: center - 3 }, node.name),
+        svg("text", { class: "sub", x: middle, y: center + 18 }, node.sub));
+      node.view.addEventListener("click", () => showNode(node));
+      node.view.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" && event.key !== " ") return;
+        event.preventDefault();
+        showNode(node);
+      });
+      diagram.append(node.view);
+    }
+
+    let step = -1;
+    function show(name, text, nodes, isLit) {
+      $("title").textContent = name;
+      $("text").textContent = text;
+      diagram.classList.toggle("focused", nodes.length > 0);
+      for (const node of NODES) node.view.classList.toggle("on", nodes.includes(node.id));
+      for (const edge of EDGES) edge.view.classList.toggle("on", isLit(edge));
+      $("back").disabled = step < 0;
+      $("next").textContent = step < 0 ? "Follow a deployment" : step === STEPS.length - 1 ? "Finish" : "Next";
+    }
+    function showNode(node) {
+      step = -1;
+      show(node.name, node.text, [node.id], (edge) => edge.ends.includes(node.id));
+    }
+    function go(to) {
+      step = to >= STEPS.length || to < 0 ? -1 : to;
+      if (step < 0) {
+        show("The whole system", "Click any part to see what it does, or follow a deployment step by step.", [], () => false);
+        return;
+      }
+      const { name, text, nodes } = STEPS[step];
+      show(`${step + 1}. ${name}`, text, nodes, ({ ends: [from, ...to] }) => nodes.includes(from) && to.some((id) => nodes.includes(id)));
+    }
+    $("next").addEventListener("click", () => go(step + 1));
+    $("back").addEventListener("click", () => go(step - 1));
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowRight") go(step + 1);
+      if (event.key === "ArrowLeft" && step >= 0) go(step - 1);
+      if (event.key === "Escape") go(-1);
+    });
+    go(-1);
+  </script>
+</body>
+</html>

@@ -10,8 +10,9 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, s
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.backtest import STRATEGIES, BacktestParams, BacktestResult, Strategy, run_backtest
 from app.models import Book, BookCreate, ReleaseInfo
+from app.prices import LOCAL_FILE, Prices, load_prices
+from app.simulator import ASSETS, Asset, Simulation, SimulationParams, simulate
 from app.storage import InMemoryStorage, PostgresStorage, Storage
 
 STATIC = Path(__file__).parent / "static"
@@ -21,6 +22,9 @@ MAX_BOOK_ID = 2**31 - 1  # PostgreSQL SERIAL
 
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+    # Loaded once. If the file cannot be read, the app does not start, so Kubernetes
+    # keeps the previous version running.
+    application.state.prices = load_prices(os.getenv("PRICES_URI") or LOCAL_FILE)
     url = os.getenv("DATABASE_URL")
     if not url:
         yield
@@ -34,8 +38,8 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(
     title="Paper Edge",
-    description="A reading list for algorithmic traders, and a bench to test the books' ideas on.",
-    version="1.0.0",
+    description="Compare simple ways to invest, on real prices from 2020 to 2025.",
+    version="2.0.0",
     lifespan=lifespan,
 )
 app.state.storage = InMemoryStorage()
@@ -57,6 +61,10 @@ def get_storage(request: Request) -> Storage:
     return cast(Storage, request.app.state.storage)
 
 
+def get_prices(request: Request) -> Prices:
+    return cast(Prices, request.app.state.prices)
+
+
 def not_found(book_id: int) -> HTTPException:
     return HTTPException(status_code=404, detail=f"no book with id {book_id}")
 
@@ -68,6 +76,7 @@ def existing_id_range(book_id: int) -> int:
 
 
 StorageDep = Annotated[Storage, Depends(get_storage)]
+PricesDep = Annotated[Prices, Depends(get_prices)]
 BookId = Annotated[int, Depends(existing_id_range)]
 
 
@@ -83,13 +92,15 @@ async def healthz() -> dict[str, str]:
 
 
 @app.get("/info", tags=["operations"])
-async def info() -> ReleaseInfo:
-    """Say which build answered, and where it runs."""
+async def info(prices: PricesDep) -> ReleaseInfo:
+    """Say which build answered, where it runs, and where its prices came from."""
     return ReleaseInfo(
         version=app.version,
         commit=os.getenv("GIT_SHA") or "dev",
         environment=os.getenv("APP_ENVIRONMENT") or "local",
         pod=socket.gethostname(),
+        prices_from=prices.source,
+        prices_until=prices.dates[-1],
     )
 
 
@@ -128,13 +139,13 @@ async def delete_book(book_id: BookId, storage: StorageDep) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-@app.get("/strategies", tags=["backtest"])
-async def list_strategies() -> list[Strategy]:
-    return STRATEGIES
+@app.get("/assets", tags=["simulator"])
+async def list_assets() -> list[Asset]:
+    return ASSETS
 
 
 # A plain def: FastAPI runs it in a worker thread, so the calculation never blocks the event loop.
-@app.get("/backtest", tags=["backtest"])
-def backtest(params: Annotated[BacktestParams, Query()]) -> BacktestResult:
-    """Run one rule on three years of simulated daily prices."""
-    return run_backtest(params)
+@app.get("/simulate", tags=["simulator"])
+def run_simulation(params: Annotated[SimulationParams, Query()], prices: PricesDep) -> Simulation:
+    """Invest the same amount in three ways, and compare the results."""
+    return simulate(prices, params)
