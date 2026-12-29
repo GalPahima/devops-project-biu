@@ -1,7 +1,7 @@
 import asyncio
 
 import pytest
-from botocore.exceptions import EndpointConnectionError
+from botocore.exceptions import EndpointConnectionError, NoRegionError
 from fastapi.testclient import TestClient
 
 from app import metrics as metrics_module
@@ -56,13 +56,24 @@ def test_publishing_continues_after_a_failure(monkeypatch: pytest.MonkeyPatch) -
             if len(calls) == 1:
                 raise EndpointConnectionError(endpoint_url="cloudwatch")
 
-    monkeypatch.setattr(metrics_module.boto3, "client", lambda service: FakeCloudWatch())
     monkeypatch.setattr(metrics_module, "INTERVAL_SECONDS", 0.01)
 
     async def run_briefly() -> None:
         with pytest.raises(TimeoutError):
-            await asyncio.wait_for(publish_forever(Metrics(), "PaperEdge", "staging"), 0.5)
+            await asyncio.wait_for(
+                publish_forever(FakeCloudWatch(), Metrics(), "PaperEdge", "staging"), 0.5
+            )
 
     asyncio.run(run_briefly())
     assert len(calls) > 1
     assert set(calls) == {"PaperEdge"}
+
+
+def test_app_does_not_start_when_metrics_are_misconfigured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PRICES_URI", "tests/fixtures/prices.csv")
+    monkeypatch.setenv("METRICS_NAMESPACE", "PaperEdge")
+    monkeypatch.setenv("AWS_CONFIG_FILE", "missing")
+    monkeypatch.setenv("AWS_REGION", "us-east-1")  # boto3 reads AWS_DEFAULT_REGION, not this
+    monkeypatch.delenv("AWS_DEFAULT_REGION", raising=False)
+    with pytest.raises(NoRegionError), TestClient(app):
+        pass

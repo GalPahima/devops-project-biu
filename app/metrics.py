@@ -6,7 +6,6 @@ from collections import Counter
 from itertools import batched
 from typing import Any
 
-import boto3
 from botocore.exceptions import BotoCoreError, ClientError
 
 INTERVAL_SECONDS = 30
@@ -47,8 +46,7 @@ class Metrics:
         return data
 
 
-async def publish_forever(metrics: Metrics, namespace: str, environment: str) -> None:
-    client = boto3.client("cloudwatch")
+async def publish_forever(client: Any, metrics: Metrics, namespace: str, environment: str) -> None:
     while True:
         await asyncio.sleep(INTERVAL_SECONDS)
         data = metrics.take(environment)
