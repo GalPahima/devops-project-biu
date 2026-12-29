@@ -20,7 +20,8 @@ about 2 minutes later, plus the time you take to approve. A rollback takes about
 - [ ] Open tabs: production, staging, the diagram (`/static/architecture.html`), PR #27, PR #22, the Actions page.
 - [ ] Check that PR #27 is green and up to date with `main`. Do not merge anything else that day.
 - [ ] Run `kubectl get pods -A`: everything should be `Running`.
-- [ ] In WSL, run `git switch main` and `git pull`.
+- [ ] In WSL, open `~/devops-project-biu` and run `. .venv/bin/activate`, or the commit in the live demo is refused
+      because its checks cannot find their tools. Then run `git switch main` and `git pull`.
 - [ ] Note the commit that is live now (bottom of the page). It is your rollback target.
 - [ ] Open the backup recording, paused.
 
