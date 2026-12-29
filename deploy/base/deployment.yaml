@@ -27,6 +27,8 @@ spec:
                 secretKeyRef: { name: db, key: url }
             - name: PRICES_URI
               value: s3://devops-biu-prices-galpahima/prices.csv
+            - name: METRICS_NAMESPACE
+              value: PaperEdge
             - name: AWS_REGION
               value: us-east-1
             - name: APP_ENVIRONMENT
