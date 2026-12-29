@@ -56,4 +56,8 @@ jobs:
           URL="http://$HOST/books/$(jq -r .id <<< "$BOOK")"
           curl -fsS "$URL"
           curl -fsS -X DELETE "$URL"
+          # A rollback can deploy an image from before the simulator, so check it only if it is there.
+          if curl -fsS "http://$HOST/openapi.json" | jq -e '.paths["/simulate"]' > /dev/null; then
+            curl -fsS "http://$HOST/simulate" | jq -e '.outcomes | length == 3'
+          fi
           echo " live at http://$HOST"
