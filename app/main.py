@@ -1,15 +1,19 @@
+import asyncio
 import os
 import socket
-from collections.abc import AsyncIterator
+import time
+from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, cast
 
 import asyncpg
+import boto3
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.metrics import Metrics, publish_forever
 from app.models import Book, BookCreate, ReleaseInfo
 from app.prices import LOCAL_FILE, Prices, load_prices
 from app.simulator import ASSETS, Asset, Simulation, SimulationParams, simulate
@@ -17,7 +21,25 @@ from app.storage import InMemoryStorage, PostgresStorage, Storage
 
 STATIC = Path(__file__).parent / "static"
 REVALIDATE = {"Cache-Control": "no-cache"}
+HEALTH_PATHS = {"/health", "/healthz"}  # Kubernetes calls these all day
 MAX_BOOK_ID = 2**31 - 1  # PostgreSQL SERIAL
+
+
+def environment_name() -> str:
+    return os.getenv("APP_ENVIRONMENT") or "local"
+
+
+@asynccontextmanager
+async def metrics_publisher(metrics: Metrics) -> AsyncIterator[None]:
+    namespace = os.getenv("METRICS_NAMESPACE")
+    if not namespace:
+        yield
+        return
+    # Created here, not in the task, so a wrong setup stops the deployment instead of hiding.
+    client = boto3.client("cloudwatch")
+    task = asyncio.create_task(publish_forever(client, metrics, namespace, environment_name()))
+    yield
+    task.cancel()
 
 
 @asynccontextmanager
@@ -27,9 +49,10 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.prices = load_prices(os.getenv("PRICES_URI") or LOCAL_FILE)
     url = os.getenv("DATABASE_URL")
     if not url:
-        yield
+        async with metrics_publisher(application.state.metrics):
+            yield
         return
-    async with asyncpg.create_pool(url) as pool:
+    async with asyncpg.create_pool(url) as pool, metrics_publisher(application.state.metrics):
         storage = PostgresStorage(pool)
         await storage.init_schema()
         application.state.storage = storage
@@ -43,6 +66,22 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.storage = InMemoryStorage()
+app.state.metrics = Metrics()
+
+
+@app.middleware("http")
+async def record_request(
+    request: Request, call_next: Callable[[Request], Awaitable[Response]]
+) -> Response:
+    started = time.perf_counter()
+    status_code = 500
+    try:
+        response = await call_next(request)
+        status_code = response.status_code
+        return response
+    finally:
+        if request.url.path not in HEALTH_PATHS:
+            request.app.state.metrics.record(time.perf_counter() - started, status_code)
 
 
 class RevalidatedStaticFiles(StaticFiles):
@@ -97,7 +136,7 @@ async def info(prices: PricesDep) -> ReleaseInfo:
     return ReleaseInfo(
         version=app.version,
         commit=os.getenv("GIT_SHA") or "dev",
-        environment=os.getenv("APP_ENVIRONMENT") or "local",
+        environment=environment_name(),
         pod=socket.gethostname(),
         prices_from=prices.source,
         prices_until=prices.dates[-1],

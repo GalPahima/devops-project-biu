@@ -41,6 +41,8 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 | 18 | Required checks | lint, unit-tests, image-build, integration-tests, Trivy (high/critical), pip-audit, dependency review |
 | 19–21 | Environments | Staging = 2nd namespace; production gate = manual reviewer; rollback via `workflow_dispatch` |
 | 22–23 | Skipped | EC2, Slack |
+| 27 | Terraform split | `infra/bootstrap` is free and stays; `infra/cluster` is paid and goes at night (`scripts/lab.sh`) |
+| 26 | Monitoring | The app sends metrics to CloudWatch; one dashboard, two alarms, no agent |
 | 25 | Price data | One CSV on a private S3 bucket, read once at startup with EKS Pod Identity |
 | 24 | Merge gate (new) | 0 required approvals + required `approve` check (see Task 3) |
 

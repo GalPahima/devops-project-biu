@@ -36,7 +36,7 @@ interest. The mix is split equally between S&P 500, Nasdaq-100 and World, and is
 `scripts/fetch_prices.py` downloads the prices once and writes `data/prices.csv`: daily prices of
 funds that track each market (SPY, QQQ, URTH, ITA, XLF and XLE), with dividends included. The file
 is not in git or in the image. The app reads it from `PRICES_URI` once at startup, and does not
-start without it. The bucket and its read-only role are in `infra/cluster/prices.tf`.
+start without it. The bucket and the app's role are in `infra/bootstrap/app.tf`.
 
 ```bash
 python scripts/fetch_prices.py
@@ -49,6 +49,19 @@ The page is plain HTML, CSS and JavaScript in `app/static`, with no build step. 
 the [Archivo](https://github.com/Omnibus-Type/Archivo) font under the SIL Open Font License.
 
 The application listens on port `8000`.
+
+## Monitoring
+
+| What | Covers |
+|---|---|
+| Kubernetes health checks | `/healthz` on every pod; a failing pod is taken out of service and restarted |
+| Smoke test | Runs after every deployment |
+| CloudWatch dashboard `paper-edge` | Requests, server errors and response time, for each environment |
+| CloudWatch alarms `paper-edge-*` | Server errors, or an app that stopped reporting, in 2 of the last 3 minutes |
+| Logs | `kubectl logs -n production -l app=api --prefix -f`; not kept after a pod is deleted |
+
+The app sends its own metrics every 30 seconds (`app/metrics.py`) when `METRICS_NAMESPACE` is set.
+Health checks are not counted. The alarms are red while the cluster is off, and they notify nobody.
 
 ## Delivery flow
 
@@ -106,53 +119,37 @@ pytest tests/unit
 pre-commit run --all-files
 ```
 
-## AWS cluster
+## AWS infrastructure
 
-Set the AWS profile for AWS CLI, Terraform, and kubectl commands:
+| Folder | Holds | Cost |
+|---|---|---|
+| `infra/bootstrap` | Terraform state bucket, price data, roles, dashboard, alarms | Free, or cents. Always on |
+| `infra/cluster` | Network with its NAT gateway, EKS, servers | By the hour |
+
+Kubernetes creates the two load balancers, which are also billed by the hour. The paid part costs
+about $7 a day. Turn it on and off from WSL:
+
+```bash
+scripts/lab.sh up       # create the cluster, then deploy main to staging and production
+scripts/lab.sh status   # pods, addresses, running version, alarms
+scripts/lab.sh down     # delete everything that is billed by the hour
+```
+
+`up` deploys an image that already exists, so nothing is rebuilt. Production waits for approval in
+GitHub Actions. The addresses change each time, and books are lost, because the database has no
+permanent disk.
+
+The first time only, create the free part. Its Terraform state stays on the computer that runs it:
 
 ```bash
 export AWS_PROFILE=tf
+terraform -chdir=infra/bootstrap init
+terraform -chdir=infra/bootstrap apply
+aws s3 cp data/prices.csv s3://devops-biu-prices-galpahima/prices.csv
 ```
 
-Create the cluster and namespaces:
-
-```bash
-cd infra/bootstrap
-terraform init
-terraform fmt
-terraform validate
-terraform apply -auto-approve
-
-cd ../cluster
-BUCKET=$(terraform -chdir=../bootstrap output -raw state_bucket)
-terraform init -backend-config="bucket=$BUCKET"
-terraform fmt
-terraform validate
-terraform apply -auto-approve
-
-aws eks update-kubeconfig --name devops-biu --region us-east-1
-kubectl create namespace staging
-kubectl create namespace production
-for NS in staging production; do
-  PW=$(openssl rand -hex 16)
-  kubectl create secret generic db -n $NS \
-    --from-literal=password=$PW \
-    --from-literal=url=postgresql://postgres:$PW@postgres:5432/books
-done
-aws s3 cp ../../data/prices.csv s3://devops-biu-prices-galpahima/prices.csv
-kubectl get nodes
-```
-
-The cluster is `devops-biu`, Kubernetes `1.36`, in `us-east-1`.
-
-Destroy the cluster only after deleting the load balancer Services:
-
-```bash
-kubectl delete svc api -n staging
-kubectl delete svc api -n production
-cd infra/cluster
-terraform destroy -auto-approve
-```
+To delete the project for good, run `scripts/lab.sh down`, empty the state bucket, and run
+`terraform -chdir=infra/bootstrap destroy`.
 
 ## Rollback
 

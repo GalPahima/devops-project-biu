@@ -19,6 +19,9 @@ provider "aws" {
 
 data "aws_caller_identity" "current" {}
 
+# Everything here is billed by the hour, or is free but useless without the rest.
+# What should survive the night is in infra/bootstrap.
+
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
   version = "~> 6.0"
@@ -80,4 +83,14 @@ module "eks" {
       }
     }
   }
+}
+
+# Gives the app's pods the role from infra/bootstrap, without any stored key.
+resource "aws_eks_pod_identity_association" "app" {
+  for_each = toset(["staging", "production"])
+
+  cluster_name    = module.eks.cluster_name
+  namespace       = each.key
+  service_account = "api"
+  role_arn        = "arn:aws:iam::${data.aws_caller_identity.current.account_id}:role/devops-biu-app"
 }

@@ -1,4 +1,4 @@
-# The price file, and the only identity in the app that can read it.
+# The price file, and the role the app uses. The role can read that one file and send metrics.
 
 resource "aws_s3_bucket" "prices" {
   bucket        = "devops-biu-prices-galpahima"
@@ -26,23 +26,22 @@ resource "aws_iam_role" "app" {
 }
 
 resource "aws_iam_role_policy" "app" {
-  name = "read-prices"
+  name = "app"
   role = aws_iam_role.app.id
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect   = "Allow"
-      Action   = "s3:GetObject"
-      Resource = "${aws_s3_bucket.prices.arn}/prices.csv"
-    }]
+    Statement = [
+      {
+        Effect   = "Allow"
+        Action   = "s3:GetObject"
+        Resource = "${aws_s3_bucket.prices.arn}/prices.csv"
+      },
+      {
+        Effect    = "Allow"
+        Action    = "cloudwatch:PutMetricData"
+        Resource  = "*" # this action has no resources; the namespace is the limit
+        Condition = { StringEquals = { "cloudwatch:namespace" = "PaperEdge" } }
+      },
+    ]
   })
-}
-
-resource "aws_eks_pod_identity_association" "app" {
-  for_each = toset(["staging", "production"])
-
-  cluster_name    = module.eks.cluster_name
-  namespace       = each.key
-  service_account = "api"
-  role_arn        = aws_iam_role.app.arn
 }
