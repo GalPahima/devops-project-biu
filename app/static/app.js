@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 
 async function api(path, options) {
   const response = await fetch(path, options);
+  if (response.status === 204) return null;
   const data = await response.json().catch(() => null);
   if (!response.ok) throw new Error(errorText(data, response.status));
   return data;
@@ -234,7 +235,6 @@ new ResizeObserver(([entry]) => {
   drawChart();
 }).observe($("chart"));
 
-/* ---------- Start ---------- */
 
 $("controls").addEventListener("submit", (event) => event.preventDefault());
 $("controls").addEventListener("input", ({ target }) => {
@@ -248,8 +248,73 @@ $("controls").addEventListener("input", ({ target }) => {
   debounce = setTimeout(() => run({ animate: false }), 250);
 });
 
+/* ---------- Saved comparisons ---------- */
+
+const saved = { list: [] };
+
+async function loadSaved() {
+  saved.list = await api("/comparisons");
+  renderSaved();
+}
+
+function renderSaved() {
+  const known = saved.list.filter((c) => assets.some((a) => a.id === c.asset));
+  $("saved-note").hidden = known.length > 0;
+  $("saved").replaceChildren(...known.map((comparison) => {
+    const { asset, from_year: from, to_year: to, amount } = comparison;
+    const name = `${assets.find((a) => a.id === asset).name}, ${from === to ? from : `${from} to ${to}`}, ${dollars(amount)}`;
+    const open = el("button", { type: "button", textContent: name });
+    open.onclick = () => {
+      for (const field of ["asset", "from_year", "to_year", "amount"]) controls[field].value = comparison[field];
+      run();
+      $("controls").scrollIntoView({ block: "start" });
+    };
+    const remove = el("button", { type: "button", className: "remove", textContent: "×" });
+    remove.setAttribute("aria-label", `Delete ${name}`);
+    remove.onclick = () => change(() => api(`/comparisons/${comparison.id}`, { method: "DELETE" }));
+    return el("li", {}, open, remove);
+  }));
+}
+
+async function change(action) {
+  try {
+    await action();
+    await loadSaved();
+  } catch (error) {
+    $("saved-note").textContent = `That did not work. ${error.message}`;
+    $("saved-note").hidden = false;
+  }
+}
+
+$("save").addEventListener("click", () => {
+  if (!controls.amount.reportValidity()) return;
+  const body = JSON.stringify({
+    asset: controls.asset.value,
+    from_year: Number(controls.from_year.value),
+    to_year: Number(controls.to_year.value),
+    amount: Number(controls.amount.value),
+  });
+  change(() => api("/comparisons", { method: "POST", headers: { "Content-Type": "application/json" }, body }));
+});
+
+/* ---------- Release ---------- */
+
+// While a new version rolls out, old and new pods both answer. Three new answers in a row mean it is done.
+function reloadOnNewVersion(current) {
+  let newer = 0;
+  setInterval(async () => {
+    const info = await api("/info").catch(() => null);
+    newer = info && info.commit !== current ? newer + 1 : 0;
+    if (newer === 3) location.reload();
+  }, 2000);
+}
+
 async function showRelease() {
   const { version, commit, environment, pod, prices_from: source } = await api("/info");
+  $("environment").textContent = environment;
+  $("environment").className = `badge ${environment}`;
+  $("environment").hidden = false;
+  reloadOnNewVersion(commit);
   $("release").replaceChildren(
     el("b", { textContent: environment }),
     ` v${version}, build `,
@@ -274,8 +339,10 @@ async function start() {
       el("p", { className: "rule", textContent: asset.description })))));
   $("funds").textContent = assets.map((asset) => asset.fund).join(", ");
   readUrl();
-  await run();
+  await Promise.all([run(), change(() => {})]);
 }
+
+/* ---------- Start ---------- */
 
 showRelease().catch(() => { $("release").textContent = "Release unknown"; });
 start();

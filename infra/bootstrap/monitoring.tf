@@ -13,7 +13,7 @@ locals {
 resource "aws_cloudwatch_metric_alarm" "app" {
   for_each = toset(local.environments)
 
-  alarm_name          = "paper-edge-${each.key}"
+  alarm_name          = "hindsight-${each.key}"
   alarm_description   = "The app returned server errors, or stopped reporting. Expected while the cluster is off."
   namespace           = "PaperEdge"
   metric_name         = "Errors"
@@ -28,7 +28,7 @@ resource "aws_cloudwatch_metric_alarm" "app" {
 }
 
 resource "aws_cloudwatch_dashboard" "app" {
-  dashboard_name = "paper-edge"
+  dashboard_name = "hindsight"
   dashboard_body = jsonencode({
     start = "-PT1H"
     widgets = concat(

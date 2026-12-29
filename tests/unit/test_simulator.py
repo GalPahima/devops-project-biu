@@ -118,6 +118,10 @@ def test_pages_and_the_assets_they_name_are_served(client: TestClient) -> None:
         assert client.get(asset).headers["cache-control"] == "no-cache"
 
 
+def test_api_page_links_back_to_the_app(client: TestClient) -> None:
+    assert '<a href="/"' in client.get("/docs").text
+
+
 def test_info_reports_the_deployed_commit(
     client: TestClient, monkeypatch: pytest.MonkeyPatch
 ) -> None:
