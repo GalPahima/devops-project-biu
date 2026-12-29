@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from app import pipeline as pipeline_module
 from app.main import app
-from app.pipeline import Pipeline, job_state, pick_run
+from app.pipeline import Pipeline, job_state, pick_run, read_run
 
 
 def run(
@@ -82,3 +82,14 @@ def test_live_reports_the_run_and_survives_a_github_failure(
     offline = client.get("/live").json()
     assert offline["run"] == body["run"]
     assert "GitHub" in offline["problem"]
+
+
+def test_a_merge_shows_the_title_of_its_pull_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    merge = run("merge", "in_progress", title="Merge pull request #27 from GalPahima/demo")
+    merge["head_commit"] = {"message": "Merge pull request #27 from GalPahima/demo\n\nAdd Energy"}
+    monkeypatch.setattr(
+        pipeline_module, "get_json", lambda url, token: {"workflow_runs": [merge], "jobs": []}
+    )
+    found = read_run(None)
+    assert found is not None
+    assert found.title == "Add Energy"

@@ -81,6 +81,9 @@ def read_run(token: str | None) -> Run | None:
     title = str(run["display_title"])
     # rollback.yml puts the environment and the image in the title of its runs.
     target = re.match(r"Deploy to (\w+): (\w+)", title)
+    if title.startswith("Merge pull request"):
+        # GitHub puts the pull request's own title in the last line of the merge commit.
+        title = str(run["head_commit"]["message"]).splitlines()[-1]
     return Run(
         kind=run["name"],
         title=title,
