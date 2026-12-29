@@ -57,7 +57,7 @@ jobs:
           docker network create it
           docker run -d --name db --network it -e POSTGRES_PASSWORD=ci-only -e POSTGRES_DB=books postgres:17-alpine
           timeout 60 sh -c 'until docker exec db pg_isready -U postgres -h 127.0.0.1; do sleep 2; done'
-          docker run -d --name api --network it -p 8000:8000 -e DATABASE_URL=postgresql://postgres:ci-only@db:5432/books galpah/devops_bar-ilan:${{ github.sha }}
+          docker run -d --name api --network it -p 8000:8000 -e DATABASE_URL=postgresql://postgres:ci-only@db:5432/books -e PRICES_URI=/fixtures/prices.csv -v "$PWD/tests/fixtures:/fixtures:ro" galpah/devops_bar-ilan:${{ github.sha }}
           curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://localhost:8000/healthz
       - uses: actions/setup-python@v5
         with:

@@ -2,7 +2,7 @@
 
 **Last updated:** 29 Dec – all tasks built, demo pipeline rehearsed · **Next:** presentation, then teardown
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
-**Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
+**Goal:** FastAPI app (investment simulator and the course's books API) → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started
 
@@ -41,6 +41,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 | 18 | Required checks | lint, unit-tests, image-build, integration-tests, Trivy (high/critical), pip-audit, dependency review |
 | 19–21 | Environments | Staging = 2nd namespace; production gate = manual reviewer; rollback via `workflow_dispatch` |
 | 22–23 | Skipped | EC2, Slack |
+| 25 | Price data | One CSV on a private S3 bucket, read once at startup with EKS Pod Identity |
 | 24 | Merge gate (new) | 0 required approvals + required `approve` check (see Task 3) |
 
 ---
@@ -148,6 +149,11 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [x] Paper Edge page at `/`: shelf (books CRUD) and backtest bench (`/strategies`, `/backtest`), running release from `/info`
 - [x] Dependabot version updates (`.github/dependabot.yml`)
 - [ ] Merge, then check staging and production
+
+### Investment simulator (2.0.0)
+- [x] Page compares all at once, monthly and a simple mix on real 2020–2025 prices; replaces the simulated backtest and the bookshelf
+- [x] Books API kept: Task 1 of the course requires it
+- [x] Architecture diagram at `/static/architecture.html`, talk in `docs/presentation.md`
 
 ### Task 11 – Presentation 🟡
 - [x] Demo pipeline rehearsed: merge → approve → live change → production rollback → restore (rollback done 3m21s after merge start)

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Paper Edge: trading books, tested</title>
-  <meta name="description" content="A reading list for algorithmic traders, and a bench to test the books' ideas on.">
+  <title>Paper Edge: three ways to invest, compared</title>
+  <meta name="description" content="Compare simple ways to invest, on real prices from 2020 to 2025.">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/static/style.css">
@@ -14,94 +14,52 @@
   <header class="masthead">
     <h1><img src="/static/favicon.svg" alt="" width="32" height="32">Paper Edge</h1>
     <nav aria-label="Page">
-      <a href="#shelf">Shelf</a>
+      <a href="/static/architecture.html">How it's built</a>
       <a href="/docs">API</a>
     </nav>
   </header>
 
   <main>
+    <h2 class="headline">Same money, three ways to invest it.</h2>
+
     <form id="controls">
-      <fieldset class="strategies" id="strategies">
-        <legend>Pick an idea. See if it would have paid.</legend>
+      <fieldset class="assets" id="assets">
+        <legend class="visually-hidden">Market</legend>
       </fieldset>
-
-      <section class="result" id="result" aria-label="Result" aria-busy="true">
-        <div class="result-head">
-          <div class="verdict" aria-live="polite">
-            <p class="total" id="total">&nbsp;</p>
-            <h2 id="verdict">Running the test…</h2>
-          </div>
-          <div class="market">
-            <fieldset class="switch">
-              <legend class="visually-hidden">Market</legend>
-              <label><input type="radio" name="market" value="trending" checked><span>Trending</span></label>
-              <label><input type="radio" name="market" value="ranging"><span>Ranging</span></label>
-              <label><input type="radio" name="market" value="stressed"><span>Stressed</span></label>
-            </fieldset>
-            <button type="button" class="quiet" id="reroll">Try other prices</button>
-          </div>
-        </div>
-
-        <figure>
-          <div class="chart" id="chart"></div>
-          <figcaption class="readout" id="readout"></figcaption>
-        </figure>
-
-        <details class="adjust">
-          <summary>Adjust the test</summary>
-          <div class="dials">
-            <label class="dial">
-              <span>Lookback <output id="lookback-value"></output></span>
-              <input type="range" name="lookback" min="10" max="200" step="5" value="60">
-            </label>
-            <label class="dial">
-              <span>Cost per trade <output id="cost-value"></output></span>
-              <input type="range" name="cost_bps" min="0" max="50" step="1" value="5">
-            </label>
-            <label class="check"><input type="checkbox" name="allow_short"> Allow short positions</label>
-          </div>
-        </details>
-
-        <div class="evidence">
-          <aside class="source" id="source" aria-label="Where the idea comes from"></aside>
-          <dl class="figures" id="figures"></dl>
-        </div>
-      </section>
+      <p class="sentence">
+        <label>Invest $<input name="amount" type="number" min="100" max="1000000" step="any" value="10000" inputmode="numeric" required></label>
+        <label>from the start of
+          <select name="from_year">
+            <option selected>2020</option><option>2021</option><option>2022</option>
+            <option>2023</option><option>2024</option><option>2025</option>
+          </select></label>
+        <label>to the end of
+          <select name="to_year">
+            <option>2020</option><option>2021</option><option>2022</option>
+            <option>2023</option><option>2024</option><option selected>2025</option>
+          </select></label>
+      </p>
     </form>
 
-    <section class="shelf" id="shelf" aria-labelledby="shelf-title">
-      <div class="shelf-head">
-        <h2 id="shelf-title">Shelf</h2>
-        <p id="shelf-count"></p>
-        <button type="button" class="button" id="add">Add a book</button>
-      </div>
-      <div class="empty" id="empty" hidden></div>
-      <ul class="books" id="books"></ul>
+    <section id="result" aria-label="Result" aria-busy="true">
+      <p class="verdict" id="verdict" aria-live="polite">Running the numbers…</p>
+      <div class="outcomes" id="outcomes"></div>
+      <figure>
+        <div class="chart" id="chart"></div>
+        <figcaption class="readout" id="readout"></figcaption>
+      </figure>
     </section>
   </main>
 
   <footer>
-    <p>Prices are simulated, not market data. History <span id="seed">7</span> always gives the same prices.</p>
+    <p>
+      Real daily prices of funds that track each market (<span id="funds"></span>), with dividends included.
+      Taxes and trading fees are not. Money waiting to be invested earns no interest.
+      Past results do not predict future ones, and this is not investment advice.
+    </p>
     <p id="release"></p>
   </footer>
 
-  <dialog id="book-dialog" aria-labelledby="dialog-title">
-    <form id="book-form" novalidate>
-      <h2 id="dialog-title">Add a book</h2>
-      <label>Title <input name="title" maxlength="200" required autocomplete="off"></label>
-      <label>Author <input name="author" maxlength="100" required autocomplete="off"></label>
-      <label>Year <span class="hint">optional</span> <input name="year" type="number" min="0" step="1" inputmode="numeric"></label>
-      <label class="check"><input name="read" type="checkbox"> I have read it</label>
-      <p class="form-error" id="form-error" role="alert"></p>
-      <div class="actions">
-        <button type="button" class="quiet" id="delete">Delete</button>
-        <button type="button" class="quiet" id="cancel">Cancel</button>
-        <button type="submit" class="button" id="save">Add book</button>
-      </div>
-    </form>
-  </dialog>
-
-  <div class="toast" id="toast" role="status" hidden></div>
   <noscript><p>Paper Edge needs JavaScript. The API works without it: see <a href="/docs">the API docs</a>.</p></noscript>
 </body>
 </html>

@@ -47,6 +47,7 @@ def test_postgres_storage() -> None:
 
 def test_database_url_selects_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("DATABASE_URL", "postgresql://fake")
+    monkeypatch.setenv("PRICES_URI", "tests/fixtures/prices.csv")
     monkeypatch.setattr("asyncpg.create_pool", lambda url: FakePool())
     with TestClient(app) as client:
         assert client.get("/books").json() == [ROW]
