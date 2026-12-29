@@ -17,10 +17,14 @@ about 2 minutes later, plus the time you take to approve. A rollback takes about
 
 ## Before you start (30 minutes ahead)
 
-- [ ] Open tabs: production, staging, the diagram (`/static/architecture.html`), PR #27, PR #22, the Actions page.
-- [ ] Check that PR #27 is green and up to date with `main`. Do not merge anything else that day.
-- [ ] Run `kubectl get pods -A`: everything should be `Running`.
-- [ ] In WSL, run `git switch main` and `git pull`.
+- [ ] If the cluster was off overnight, run `scripts/lab.sh up` at least 90 minutes ahead and approve production.
+- [ ] Run `scripts/lab.sh status`. Both environments answer, and both alarms say `OK`.
+- [ ] Open tabs from the addresses it prints: production, staging, the diagram (`/static/architecture.html`).
+      The addresses change every time the cluster is rebuilt, so do not use old bookmarks.
+- [ ] Open PR #27, PR #22, the Actions page and the CloudWatch dashboard `paper-edge`.
+- [ ] Check that PR #27 is green and up to date with `main`. If not, press **Update branch** and wait 3 minutes.
+- [ ] In WSL, open `~/devops-project-biu` and run `. .venv/bin/activate`, or the commit in the live demo is refused
+      because its checks cannot find their tools. Then run `git switch main` and `git pull`.
 - [ ] Note the commit that is live now (bottom of the page). It is your rollback target.
 - [ ] Open the backup recording, paused.
 
@@ -39,7 +43,7 @@ Merges deploy one at a time. If change 1 is still waiting for approval, change 2
 | Change | What the audience sees | Files |
 |---|---|---|
 | **1. Add Energy** (PR #27, ready) | A sixth market card, a new headline, version 2.1.0 | `app/simulator.py`, `app/static/`, `app/main.py` |
-| **2. Change the accent color** (do it live) | Gold turns blue across the page | One line in `app/static/style.css` |
+| **2. Change the accent color** (do it live) | Every gold detail on the page changes color | One line in `app/static/style.css` |
 
 Energy also has a story: it lost about a third in 2020, then gained more than half in 2021 and again in 2022.
 
@@ -56,6 +60,7 @@ Click **Follow a deployment** in the diagram and use the right arrow key. One se
 | Registry | Docker Hub | Free, public, and any Kubernetes cluster can pull from it |
 | Orchestrator | Kubernetes on Amazon EKS | Restarts failed pods, and replaces versions without downtime |
 | CI/CD | GitHub Actions | Lives beside the code, and signs in to AWS without stored keys |
+| Monitoring | Amazon CloudWatch | The app sends its own numbers, so the cluster runs nothing extra |
 | Infrastructure | Terraform | The environment can be reviewed, rebuilt and deleted |
 
 ## 3. Live demo (5:30–9:30)
@@ -65,18 +70,21 @@ Click **Follow a deployment** in the diagram and use the right arrow key. One se
 
    ```bash
    git switch main && git pull
-   gh issue create --title "Blue accent color" --body "Live demo"      # note the number
-   git switch -c feature/<number>-blue-accent
-   sed -i 's/--brass: #e0b152/--brass: #7cc4ff/' app/static/style.css
-   git commit -am "Use a blue accent color"
+   gh issue create --title "New accent color" --body "Live demo"      # note the number
+   git switch -c feature/<number>-accent-color
+   sed -i 's/--brass: #[0-9a-f]*/--brass: #7cc4ff/' app/static/style.css
+   git commit -am "Change the accent color"
    git push -u origin HEAD
-   gh pr create --title "Blue accent color" --body "Closes #<number>"
+   gh pr create --title "New accent color" --body "Closes #<number>"
    gh pr merge --auto --merge
    ```
 
+   `#7cc4ff` is blue and `#e0b152` is gold. If the page is already blue from a rehearsal, go back to gold.
+
 3. Open the pull request and walk through the stages as they turn green: lint, unit tests, image build,
    integration tests, security, approval.
-4. "Nobody is allowed to skip this. I cannot push to main either." Move on to security while it runs.
+4. Show the CloudWatch dashboard for a few seconds: requests rise as you use the app, and errors stay at zero.
+5. "Nobody is allowed to skip this. I cannot push to main either." Move on to security while it runs.
 
 ## 4. Security (9:30–12:30)
 
@@ -101,10 +109,10 @@ Show PR #22: it adds a package with a known vulnerability, and the pipeline refu
 
 ## 5. Wrap-up (12:30–13:30)
 
-1. Approve change 2, refresh, and the page turns blue. If it is not ready, show it on staging.
+1. Approve change 2, refresh, and the page has a new color. If it is not ready, show it on staging.
 2. Three points to close on:
    - **Rollback:** every version is kept, and going back takes about a minute.
-   - **Cost:** about $6.50 a day, so the whole environment is deleted with one command when idle.
+   - **Cost:** about $7 a day while it is on. One command deletes the paid part at night, and one rebuilds it.
    - **Lesson learned:** a required check is a stronger gate than a bot's approval.
 
 ## 6. Q&A (13:30–15:00)
@@ -113,8 +121,9 @@ Show PR #22: it adds a package with a known vulnerability, and the pipeline refu
   a real delivery process.
 - **What happens if S3 is down?** Running pods keep working, because the prices are in memory. A new version
   would not start, so the old one stays live.
-- **How do you know it is healthy?** Kubernetes checks every pod, and a smoke test runs after each deployment.
-  The next step would be CloudWatch dashboards and an alert on errors.
+- **How do you know it is healthy?** Kubernetes checks every pod, a smoke test runs after each deployment, and
+  CloudWatch shows requests, errors and response times, with an alarm. The next steps would be a message when
+  the alarm fires, and logs that are kept after a pod is gone.
 - **Is investing at once always better?** No. It won here because prices rose. In 2022, investing monthly lost less.
 - **Is the data real?** Yes: daily prices of funds that track each market, with dividends included.
 
