@@ -22,7 +22,11 @@ jobs:
       NAMESPACE: ${{ inputs.environment }}
       IMAGE: galpah/devops_bar-ilan:${{ inputs.image_tag }}
     steps:
+      # The tag is a commit SHA: take the manifests from the same commit as the image,
+      # so a rollback restores the probes and settings that image was built for.
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.image_tag }}
       - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
@@ -38,10 +42,22 @@ jobs:
         run: |
           for i in $(seq 1 40); do
             HOST=$(kubectl get svc api -n "$NAMESPACE" -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-            if [ -n "$HOST" ] && curl -fsS "http://$HOST/health"; then
-              echo " live at http://$HOST"
-              exit 0
+            # Images older than 1.0.0, which a rollback can deploy, have only /health.
+            if [ -n "$HOST" ] && { curl -fsS "http://$HOST/healthz" || curl -fsS "http://$HOST/health"; }; then
+              break
             fi
+            HOST=""
             sleep 15
           done
-          exit 1
+          [ -n "$HOST" ] || exit 1
+
+          BOOK=$(curl -fsS "http://$HOST/books" -H 'Content-Type: application/json' \
+            -d '{"title": "Smoke test", "author": "Pipeline"}')
+          URL="http://$HOST/books/$(jq -r .id <<< "$BOOK")"
+          curl -fsS "$URL"
+          curl -fsS -X DELETE "$URL"
+          # A rollback can deploy an image from before the simulator, so check it only if it is there.
+          if curl -fsS "http://$HOST/openapi.json" | jq -e '.paths["/simulate"]' > /dev/null; then
+            curl -fsS "http://$HOST/simulate" | jq -e '.outcomes | length == 3'
+          fi
+          echo " live at http://$HOST"

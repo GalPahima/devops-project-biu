@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Paper Edge: three ways to invest, compared</title>
+  <meta name="description" content="Compare simple ways to invest, on real prices from 2020 to 2025.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/static/fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/style.css">
+  <script type="module" src="/static/app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <h1><img src="/static/favicon.svg" alt="" width="32" height="32">Paper Edge</h1>
+    <nav aria-label="Page">
+      <a href="/static/architecture.html">How it's built</a>
+      <a href="/docs">API</a>
+    </nav>
+  </header>
+
+  <main>
+    <h2 class="headline">Same money, three ways to invest it.</h2>
+
+    <form id="controls">
+      <fieldset class="assets" id="assets">
+        <legend class="visually-hidden">Market</legend>
+      </fieldset>
+      <p class="sentence">
+        <label>Invest $<input name="amount" type="number" min="100" max="1000000" step="any" value="10000" inputmode="numeric" required></label>
+        <label>from the start of
+          <select name="from_year">
+            <option selected>2020</option><option>2021</option><option>2022</option>
+            <option>2023</option><option>2024</option><option>2025</option>
+          </select></label>
+        <label>to the end of
+          <select name="to_year">
+            <option>2020</option><option>2021</option><option>2022</option>
+            <option>2023</option><option>2024</option><option selected>2025</option>
+          </select></label>
+      </p>
+    </form>
+
+    <section id="result" aria-label="Result" aria-busy="true">
+      <p class="verdict" id="verdict" aria-live="polite">Running the numbers…</p>
+      <div class="outcomes" id="outcomes"></div>
+      <figure>
+        <div class="chart" id="chart"></div>
+        <figcaption class="readout" id="readout"></figcaption>
+      </figure>
+    </section>
+  </main>
+
+  <footer>
+    <p>
+      Real daily prices of funds that track each market (<span id="funds"></span>), with dividends included.
+      Taxes and trading fees are not. Money waiting to be invested earns no interest.
+      Past results do not predict future ones, and this is not investment advice.
+    </p>
+    <p id="release"></p>
+  </footer>
+
+  <noscript><p>Paper Edge needs JavaScript. The API works without it: see <a href="/docs">the API docs</a>.</p></noscript>
+</body>
+</html>

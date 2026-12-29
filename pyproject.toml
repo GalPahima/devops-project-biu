@@ -15,5 +15,5 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = "asyncpg.*"
+module = ["asyncpg.*", "boto3.*"]
 ignore_missing_imports = true

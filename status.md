@@ -1,8 +1,8 @@
 # DevOps Project – Status
 
-**Last updated:** Task 5 AWS bootstrap complete · **Next:** Task 6 EKS and deployment
+**Last updated:** 29 Dec – all tasks built, demo pipeline rehearsed · **Next:** presentation, then teardown
 **Repo:** `GalPahima/devops-project-biu` (public) · **Image:** `galpah/devops_bar-ilan` · **AWS region:** `us-east-1`
-**Goal:** FastAPI reading-list API → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
+**Goal:** FastAPI app (investment simulator and the course's books API) → GitHub Actions CI/CD → Docker Hub → AWS EKS (staging → production).
 
 Legend: ✅ done · 🟡 in progress · ⬜ not started
 
@@ -14,9 +14,9 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 |---|---|---|
 | 0. Prepare | Accounts, tools, budget | ✅ Done (AWS leaked-key deletion confirmed) |
 | A. Skeleton | 1–3 | ✅ Done |
-| B. First delivery | 4–6 | 🟡 In progress (Task 4 checks passed; awaiting merge) |
-| C. Hardening | 7–10 | ⬜ |
-| D. Clean up + present | 11 | 🟡 In progress |
+| B. First delivery | 4–6 | ✅ Done |
+| C. Hardening | 7–10 | ✅ Done |
+| D. Clean up + present | 11 | 🟡 Ready to present; teardown afterwards |
 
 ---
 
@@ -41,6 +41,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 | 18 | Required checks | lint, unit-tests, image-build, integration-tests, Trivy (high/critical), pip-audit, dependency review |
 | 19–21 | Environments | Staging = 2nd namespace; production gate = manual reviewer; rollback via `workflow_dispatch` |
 | 22–23 | Skipped | EC2, Slack |
+| 25 | Price data | One CSV on a private S3 bucket, read once at startup with EKS Pod Identity |
 | 24 | Merge gate (new) | 0 required approvals + required `approve` check (see Task 3) |
 
 ---
@@ -59,7 +60,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 **Open**
 - [x] User confirmed the previously exposed AWS access key was deleted.
 - [ ] Rotate the current AWS key again in Phase D
-- [ ] Restore valid local AWS CLI credentials before Task 5. Current `aws sts get-caller-identity` returns `InvalidClientTokenId`; no AWS resources were created.
+- [x] Local AWS CLI credentials restored for `gal-admin` (AWS profile `tf`).
 
 ---
 
@@ -67,7 +68,7 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 
 ### Task 1 – FastAPI app ✅
 - `app/models.py` (Pydantic), `app/storage.py` (`Storage` Protocol + `InMemoryStorage`), `app/main.py` (`Annotated` `StorageDep`)
-- Endpoints: `GET /health`, `GET/POST /books`, `GET/DELETE /books/{id}`
+- Endpoints: `GET /healthz`, `GET/POST /books`, `GET/PUT/DELETE /books/{id}`; `year` field and `Location` header added in 1.0.0
 - 10 unit tests, coverage 98%, ruff + mypy (strict) clean
 - Fixed: ruff B008 → `Annotated[..., Depends()]`
 - Fixed: `.venv`/cache files were tracked → untracked, `.gitignore` corrected
@@ -98,14 +99,14 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - Auto-merge disabled by default → enabled
 
 **Open (low priority)**
-- [ ] Set app **Contents** back to **Read-only** (no longer needed) → accept on installation page
-- [ ] Verify `tests/unit/.gitignore` is gone: `git ls-files tests/unit`
+- [x] Set app **Contents** back to **Read-only**
+- [x] Verify `tests/unit/.gitignore` is gone: `git ls-files tests/unit`
 
 ---
 
-## Phase B – First delivery 🟡
+## Phase B – First delivery ✅
 
-### Task 4 – Dockerfile + Docker Hub 🟡
+### Task 4 – Dockerfile + Docker Hub ✅
 - [x] Multi-stage `Dockerfile` using Python 3.12 slim, non-root user, `.dockerignore`
 - [x] `pr.yml` image-build: Buildx build only, export and upload image artifact (1-day retention)
 - [x] `merge.yml` image-push: authenticate with GitHub secrets and push `galpah/devops_bar-ilan:<sha>`; expose image ref as a job output
@@ -113,25 +114,21 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [x] PR #14: Buildx image build and artifact upload passed; lint, unit tests (3.12/3.13), required placeholder jobs, and `approve` passed
 - [x] After merge, verify the SHA tag exists on Docker Hub
 
-**Validation/blockers**
-- Workflow YAML parses; `git diff --check` passes. GitHub Actions Buildx successfully built the PR image and uploaded its artifact.
-- Local Docker 29.1.3 has no Buildx plugin; the PR build ran remotely with Buildx.
-- Changes are pushed on `docs/status-phase-a` in PR #14; all required checks and the bot approval passed. PR remains open pending merge.
-- AWS CLI currently rejects local credentials (`InvalidClientTokenId`), so bootstrap/cluster operations cannot be run until credentials are repaired. No AWS resources were created.
+**Note:** local Docker has no Buildx plugin, so Buildx builds run in GitHub Actions.
 
 ### Task 5 – AWS OIDC + Terraform bootstrap
-- [x] `infra/bootstrap/`: S3 state bucket, GitHub OIDC provider, IAM role (trust `repo:GalPahima/devops-project-biu:ref:refs/heads/main`)
+- [x] `infra/bootstrap/`: S3 state bucket, GitHub OIDC provider, IAM role (trusts `main`, `staging` and `production` of `repo:GalPahima@209506277/devops-project-biu@1482428822`)
 - [x] `AWS_ROLE_ARN` in GitHub; no AWS keys in GitHub
 
 ### Task 6 – EKS + deploy
 - [x] `infra/cluster/`: VPC + EKS (create/destroy per session)
-- [x] `deploy/` kustomize base: Deployment, Service (LoadBalancer), probes on `/health`
-- [x] `merge.yml` deploy + smoke-test (`curl /health`)
+- [x] `deploy/` kustomize base: Deployment, Service (LoadBalancer), probes on `/healthz`
+- [x] `merge.yml` deploy + smoke-test (`/healthz`, then create, read and delete a book)
 - Done when: a merge changes the live API
 
 ---
 
-## Phase C – Hardening ⬜
+## Phase C – Hardening ✅
 
 - [x] **Task 7** – More unit tests, pre-commit hooks
 - [x] **Task 8** – PostgreSQL storage (`asyncpg`), integration tests on image + Postgres
@@ -148,7 +145,19 @@ Legend: ✅ done · 🟡 in progress · ⬜ not started
 - [ ] Rotate / delete AWS access keys
 - [ ] 5-minute demo: issue → branch → PR → checks → approve → merge → live change → blocked vulnerability → rollback
 
+### Web app (1.0.0)
+- [x] Paper Edge page at `/`: shelf (books CRUD) and backtest bench (`/strategies`, `/backtest`), running release from `/info`
+- [x] Dependabot version updates (`.github/dependabot.yml`)
+- [ ] Merge, then check staging and production
+
+### Investment simulator (2.0.0)
+- [x] Page compares all at once, monthly and a simple mix on real 2020–2025 prices; replaces the simulated backtest and the bookshelf
+- [x] Books API kept: Task 1 of the course requires it
+- [x] Architecture diagram at `/static/architecture.html`, talk in `docs/presentation.md`
+
 ### Task 11 – Presentation 🟡
+- [x] Demo pipeline rehearsed: merge → approve → live change → production rollback → restore (rollback done 3m21s after merge start)
+- [x] Demo PR #22 (vulnerable dependency) open and blocked by `security` – never merge it
 - [x] README delivery flow, endpoints, local run, cluster creation/destruction, and rollback documented
 
 ---

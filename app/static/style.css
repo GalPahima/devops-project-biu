@@ -1,0 +1,129 @@
+@font-face {
+  font-family: Archivo;
+  src: url("fonts/archivo-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  font-display: swap;
+}
+
+/* A banker's lamp: green glass, brass, and the warm light under it. */
+:root {
+  color-scheme: dark;
+  --glass: #0c2b21;
+  --glass-raised: #14392d;
+  --glass-edge: #2b5a49;
+  --brass: #e0b152;
+  --light: #f7f0dc;
+  --ink: #10241c;
+  --mist: #a9c4b6;
+  --mint: #6fd3a8;
+  --rose: #f49a80;
+  --radius: 14px;
+}
+
+* { box-sizing: border-box; }
+html { background: radial-gradient(64rem 36rem at 50% -10rem, #1f5a45, transparent) no-repeat var(--glass); }
+
+body {
+  margin: 0 auto;
+  max-width: 76rem;
+  padding: 0 clamp(1rem, 4vw, 3rem);
+  color: var(--light);
+  font: 400 1rem/1.5 Archivo, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+h1, h2, h3, p, figure, dl, dd, fieldset { margin: 0; padding: 0; }
+fieldset { border: 0; min-width: 0; }
+a { color: inherit; }
+input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; border-radius: 4px; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.masthead { display: flex; align-items: center; justify-content: space-between; padding: 1.5rem 0; }
+.masthead h1 { display: flex; align-items: center; gap: 0.6rem; font-size: 1.125rem; font-weight: 600; font-stretch: 115%; }
+.masthead nav { display: flex; gap: 1.75rem; }
+.masthead a { color: var(--mist); text-decoration: none; }
+.masthead a:hover { color: var(--light); }
+
+.headline {
+  margin: clamp(0.5rem, 2vw, 1.25rem) 0 clamp(1.25rem, 3vw, 2rem);
+  font-size: clamp(1.75rem, 4.2vw, 3rem);
+  font-weight: 300;
+  font-stretch: 122%;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+/* Choices */
+.assets { display: grid; grid-template-columns: repeat(auto-fit, minmax(10.5rem, 1fr)); gap: 0.75rem; }
+.asset { position: relative; display: block; }
+.asset input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.asset-card { height: 100%; padding: 1rem 1.1rem 1.1rem; border-radius: var(--radius); background: var(--glass-raised); transition: background-color 0.25s, color 0.25s; }
+.asset:hover .asset-card { background: #1b4738; }
+.asset input:checked + .asset-card { background: var(--light); color: var(--ink); }
+.asset input:focus-visible + .asset-card { outline: 2px solid var(--brass); outline-offset: 3px; }
+.asset .name { font-size: 1.125rem; font-weight: 600; font-stretch: 108%; }
+.asset .rule { color: var(--mist); font-size: 0.9375rem; line-height: 1.35; text-wrap: pretty; }
+.asset input:checked + .asset-card .rule { color: #4b5f54; }
+.picture { display: block; width: 2.5rem; height: 2.5rem; margin-bottom: 0.6rem; fill: none; stroke: var(--brass); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.asset input:checked + .asset-card .picture { stroke: #a8741a; }
+
+.sentence { display: flex; flex-wrap: wrap; gap: 0.5rem 0.6rem; margin-top: 1.5rem; font-size: 1.1875rem; color: var(--mist); }
+.sentence input, .sentence select { height: 2.4rem; margin: 0 0.1rem; padding: 0 0.5rem; vertical-align: middle; border: 1px solid var(--glass-edge); border-radius: 8px; background: var(--glass-raised); color: var(--light); font-weight: 600; }
+.sentence input { width: 7.5rem; }
+.sentence input:invalid { border-color: var(--rose); }
+.sentence option { background: var(--glass-raised); }
+
+/* Result */
+.verdict { margin-top: clamp(1.75rem, 4vw, 2.75rem); font-size: clamp(1.25rem, 2.6vw, 1.75rem); font-weight: 300; line-height: 1.3; text-wrap: balance; }
+.verdict b { color: var(--brass); font-weight: 600; }
+
+.once { --line: var(--brass); --stroke: solid; }
+.monthly { --line: var(--mint); --stroke: solid; }
+.mix { --line: var(--light); --stroke: dashed; }
+.key::before { content: ""; display: inline-block; width: 1.5rem; margin-right: 0.5rem; vertical-align: 0.25em; border-top: 3px var(--stroke) var(--line); }
+
+.outcomes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2.5rem; margin-top: 1.5rem; }
+.outcome { display: grid; grid-template-rows: subgrid; grid-row: span 4; row-gap: 0.25rem; }
+.outcome h3 { font-size: 1.125rem; font-weight: 600; }
+.outcome .rule { color: var(--mist); font-size: 0.9375rem; text-wrap: pretty; }
+.outcome .final { font-size: clamp(2rem, 4.4vw, 3.25rem); font-weight: 250; font-stretch: 118%; line-height: 1.2; letter-spacing: -0.035em; }
+.outcome dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.outcome dt, .outcome .when { color: var(--mist); font-size: 0.875rem; }
+.outcome dd:not(.when) { font-size: 1.25rem; font-weight: 500; line-height: 1.3; }
+.outcome .down { color: var(--rose); }
+
+figure { margin-top: 2rem; }
+.chart { height: clamp(16rem, 34vw, 24rem); touch-action: pan-y; }
+.chart svg { display: block; width: 100%; height: 100%; }
+.chart text { font-size: 13px; fill: var(--mist); }
+.chart .grid { stroke: var(--glass-edge); opacity: 0.5; }
+.chart .par { stroke: var(--mist); stroke-dasharray: 1 5; stroke-linecap: round; }
+.chart .drop { fill: var(--rose); opacity: 0.16; }
+.chart .line { fill: none; stroke: var(--line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .line.once { stroke-width: 2.75; }
+.chart .line.mix { stroke-dasharray: 6 5; stroke-width: 1.5; }
+.chart .cursor { stroke: var(--light); opacity: 0.5; }
+.readout { display: flex; flex-wrap: wrap; gap: 0.2rem 1.75rem; margin-top: 0.75rem; color: var(--mist); }
+.readout b { color: var(--light); font-weight: 600; }
+.readout .when { min-width: 7rem; }
+
+footer { display: grid; gap: 0.75rem; padding: 2.5rem 0 2rem; color: var(--mist); font-size: 0.875rem; }
+footer p { max-width: 90ch; }
+footer b { color: var(--light); font-weight: 600; }
+
+@media (max-width: 44rem) {
+  .assets { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .asset-card { display: grid; grid-template-columns: 2.5rem minmax(0, 1fr); column-gap: 1rem; align-items: center; padding: 0.7rem 1rem; }
+  .asset .picture { grid-row: 1 / 3; margin: 0; }
+  .outcomes { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chart .draw { animation: reveal 0.9s cubic-bezier(0.3, 0, 0.2, 1) both; }
+  @keyframes reveal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 -1rem 0 0); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}

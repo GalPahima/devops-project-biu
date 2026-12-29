@@ -12,6 +12,7 @@ spec:
       labels:
         app: api
     spec:
+      serviceAccountName: api
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
@@ -24,11 +25,18 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: { name: db, key: url }
+            - name: PRICES_URI
+              value: s3://devops-biu-prices-galpahima/prices.csv
+            - name: AWS_REGION
+              value: us-east-1
+            - name: APP_ENVIRONMENT
+              valueFrom:
+                fieldRef: { fieldPath: metadata.namespace }
           readinessProbe:
-            httpGet: { path: /health, port: 8000 }
+            httpGet: { path: /healthz, port: 8000 }
             initialDelaySeconds: 3
           livenessProbe:
-            httpGet: { path: /health, port: 8000 }
+            httpGet: { path: /healthz, port: 8000 }
             initialDelaySeconds: 10
           resources:
             requests: { cpu: 100m, memory: 128Mi }

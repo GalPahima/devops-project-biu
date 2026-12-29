@@ -22,6 +22,9 @@ WORKDIR /app
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=app:app app ./app
 
+ARG GIT_SHA=dev
+ENV GIT_SHA=$GIT_SHA
+
 USER app
 EXPOSE 8000
 
