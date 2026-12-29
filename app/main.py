@@ -2,7 +2,7 @@ import asyncio
 import os
 import socket
 import time
-from collections.abc import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Annotated, Any, cast
@@ -10,19 +10,22 @@ from typing import Annotated, Any, cast
 import asyncpg
 import boto3
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response, status
-from fastapi.responses import FileResponse
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.metrics import Metrics, publish_forever
-from app.models import Book, BookCreate, ReleaseInfo
+from app.models import Book, BookCreate, Comparison, ReleaseInfo
+from app.pipeline import Live, Pipeline
 from app.prices import LOCAL_FILE, Prices, load_prices
 from app.simulator import ASSETS, Asset, Simulation, SimulationParams, simulate
 from app.storage import InMemoryStorage, PostgresStorage, Storage
 
 STATIC = Path(__file__).parent / "static"
 REVALIDATE = {"Cache-Control": "no-cache"}
-HEALTH_PATHS = {"/health", "/healthz"}  # Kubernetes calls these all day
-MAX_BOOK_ID = 2**31 - 1  # PostgreSQL SERIAL
+# Called by machines all day. Counting them would hide the people.
+UNCOUNTED_PATHS = {"/health", "/healthz", "/info", "/live"}
+MAX_ID = 2**31 - 1  # PostgreSQL SERIAL
 
 
 def environment_name() -> str:
@@ -60,13 +63,15 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(
-    title="Paper Edge",
+    title="Hindsight",
     description="Compare simple ways to invest, on real prices from 2020 to 2025.",
-    version="2.0.0",
+    version="2.1.0",
     lifespan=lifespan,
+    docs_url=None,  # served below, with a way back to the app
 )
 app.state.storage = InMemoryStorage()
 app.state.metrics = Metrics()
+app.state.pipeline = Pipeline()
 
 
 @app.middleware("http")
@@ -80,7 +85,7 @@ async def record_request(
         status_code = response.status_code
         return response
     finally:
-        if request.url.path not in HEALTH_PATHS:
+        if request.url.path not in UNCOUNTED_PATHS:
             request.app.state.metrics.record(time.perf_counter() - started, status_code)
 
 
@@ -109,7 +114,7 @@ def not_found(book_id: int) -> HTTPException:
 
 
 def existing_id_range(book_id: int) -> int:
-    if not 0 < book_id <= MAX_BOOK_ID:
+    if not 0 < book_id <= MAX_ID:
         raise not_found(book_id)
     return book_id
 
@@ -122,6 +127,20 @@ BookId = Annotated[int, Depends(existing_id_range)]
 @app.get("/", include_in_schema=False)
 async def index() -> FileResponse:
     return FileResponse(STATIC / "index.html", headers=REVALIDATE)
+
+
+@app.get("/docs", include_in_schema=False)
+async def docs() -> HTMLResponse:
+    page = get_swagger_ui_html(
+        openapi_url="/openapi.json",
+        title="Hindsight: API",
+        swagger_favicon_url="/static/favicon.svg",
+    )
+    link = (
+        '<body style="margin: 0"><p style="margin: 0; padding: 1rem 1.5rem; background: #0c2b21; '
+        'font: 1rem Arial, sans-serif"><a href="/" style="color: #f7f0dc">Back to the app</a></p>'
+    )
+    return HTMLResponse(bytes(page.body).decode().replace("<body>", link, 1))
 
 
 @app.get("/health", include_in_schema=False)
@@ -141,6 +160,12 @@ async def info(prices: PricesDep) -> ReleaseInfo:
         prices_from=prices.source,
         prices_until=prices.dates[-1],
     )
+
+
+@app.get("/live", tags=["operations"])
+async def live(request: Request) -> Live:
+    """Say what the pipeline is doing now, and which commit runs in each environment."""
+    return await cast(Pipeline, request.app.state.pipeline).read()
 
 
 @app.get("/books", tags=["books"])
@@ -188,3 +213,24 @@ async def list_assets() -> list[Asset]:
 def run_simulation(params: Annotated[SimulationParams, Query()], prices: PricesDep) -> Simulation:
     """Invest the same amount in three ways, and compare the results."""
     return simulate(prices, params)
+
+
+@app.get("/comparisons", tags=["simulator"])
+async def list_comparisons(storage: StorageDep) -> Sequence[Comparison]:
+    """List the latest saved comparisons, newest first."""
+    return await storage.list_comparisons()
+
+
+@app.post("/comparisons", status_code=status.HTTP_201_CREATED, tags=["simulator"])
+async def save_comparison(data: SimulationParams, storage: StorageDep) -> Comparison:
+    """Save one comparison. Saving it again moves it to the top."""
+    return await storage.save_comparison(data)
+
+
+@app.delete(
+    "/comparisons/{comparison_id}", status_code=status.HTTP_204_NO_CONTENT, tags=["simulator"]
+)
+async def delete_comparison(comparison_id: int, storage: StorageDep) -> Response:
+    if not 0 < comparison_id <= MAX_ID or not await storage.delete_comparison(comparison_id):
+        raise HTTPException(status_code=404, detail=f"no comparison with id {comparison_id}")
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

@@ -21,7 +21,10 @@ about 2 minutes later, plus the time you take to approve. A rollback takes about
 - [ ] Run `scripts/lab.sh status`. Both environments answer, and both alarms say `OK`.
 - [ ] Open tabs from the addresses it prints: production, staging, the diagram (`/static/architecture.html`).
       The addresses change every time the cluster is rebuilt, so do not use old bookmarks.
-- [ ] Open PR #27, PR #22, the Actions page and the CloudWatch dashboard `paper-edge`.
+- [ ] In the diagram, press **Watch live**. Both environments should show a build number. If it does not follow
+      the pipeline, run `scripts/lab.sh token` again.
+- [ ] Put staging and production side by side. The label next to the name says which is which.
+- [ ] Open PR #27, PR #22 (closed, its failed check is still visible), the Actions page and the CloudWatch dashboard `hindsight`.
 - [ ] Check that PR #27 is green and up to date with `main`. If not, press **Update branch** and wait 3 minutes.
 - [ ] In WSL, open `~/devops-project-biu` and run `. .venv/bin/activate`, or the commit in the live demo is refused
       because its checks cannot find their tools. Then run `git switch main` and `git pull`.
@@ -50,12 +53,13 @@ Energy also has a story: it lost about a third in 2020, then gained more than ha
 ## 2. Architecture and tech stack (2:30–5:30)
 
 Click **Follow a deployment** in the diagram and use the right arrow key. One sentence per step.
+Then press **Watch live**: change 1 is moving through the same picture for real.
 
 | Part | Choice | Why |
 |---|---|---|
 | App | FastAPI, plain HTML and JavaScript | Checks its input, documents itself, and the page needs no build step |
 | Data | One CSV file on Amazon S3 | The simplest store for a file that never changes |
-| Database | PostgreSQL | Behind the course's required `/books` API |
+| Database | PostgreSQL | Keeps the comparisons people save, so both copies of the app show the same list |
 | Container | Docker | The same image runs in tests, staging and production |
 | Registry | Docker Hub | Free, public, and any Kubernetes cluster can pull from it |
 | Orchestrator | Kubernetes on Amazon EKS | Restarts failed pods, and replaces versions without downtime |
@@ -65,7 +69,7 @@ Click **Follow a deployment** in the diagram and use the right arrow key. One se
 
 ## 3. Live demo (5:30–9:30)
 
-1. Refresh production. Energy is there, and the build number at the bottom has changed.
+1. Show production. Energy is there, and the build number at the bottom has changed. The page reloaded by itself.
 2. Make change 2 in the terminal:
 
    ```bash
@@ -81,7 +85,7 @@ Click **Follow a deployment** in the diagram and use the right arrow key. One se
 
    `#7cc4ff` is blue and `#e0b152` is gold. If the page is already blue from a rehearsal, go back to gold.
 
-3. Open the pull request and walk through the stages as they turn green: lint, unit tests, image build,
+3. Press **Watch live** in the diagram and walk through the stages as they turn green: lint, unit tests, image build,
    integration tests, security, approval.
 4. Show the CloudWatch dashboard for a few seconds: requests rise as you use the app, and errors stay at zero.
 5. "Nobody is allowed to skip this. I cannot push to main either." Move on to security while it runs.
@@ -109,7 +113,8 @@ Show PR #22: it adds a package with a known vulnerability, and the pipeline refu
 
 ## 5. Wrap-up (12:30–13:30)
 
-1. Approve change 2, refresh, and the page has a new color. If it is not ready, show it on staging.
+1. Show staging and production side by side: staging has the new color, production still has the old one.
+   Approve change 2, and production changes by itself about a minute later. If it is not ready, show it on staging.
 2. Three points to close on:
    - **Rollback:** every version is kept, and going back takes about a minute.
    - **Cost:** about $7 a day while it is on. One command deletes the paid part at night, and one rebuilds it.
@@ -119,6 +124,8 @@ Show PR #22: it adds a package with a known vulnerability, and the pipeline refu
 
 - **Why Kubernetes for such a small app?** For the app alone, it is more than needed. The goal was to practice
   a real delivery process.
+- **Why both S3 and PostgreSQL?** The prices never change, so a file is enough. Saved comparisons change while
+  people use the app, so they need a database.
 - **What happens if S3 is down?** Running pods keep working, because the prices are in memory. A new version
   would not start, so the old one stays live.
 - **How do you know it is healthy?** Kubernetes checks every pod, a smoke test runs after each deployment, and

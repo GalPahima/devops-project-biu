@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -21,6 +21,17 @@ class BookCreate(BaseModel):
 
 class Book(BookCreate):
     id: int
+
+
+class Comparison(BaseModel):
+    """A saved set of choices. The asset is not checked, so a rollback can read newer rows."""
+
+    id: int
+    asset: str
+    from_year: int
+    to_year: int
+    amount: float
+    saved_at: datetime
 
 
 class ReleaseInfo(BaseModel):

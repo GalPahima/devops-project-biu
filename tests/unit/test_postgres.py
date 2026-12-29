@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -6,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.main import app
 from app.models import BookCreate
+from app.simulator import SimulationParams
 from app.storage import InMemoryStorage, PostgresStorage
 
 ROW = {"id": 1, "title": "Dune", "author": "Frank Herbert", "year": 1965, "read": False}
@@ -41,6 +43,26 @@ def test_postgres_storage() -> None:
         assert await storage.update(99, book) is None
         assert await storage.delete(1) is True
         assert await storage.delete(99) is False
+
+    asyncio.run(scenario())
+
+
+def test_postgres_comparisons() -> None:
+    row = {**SimulationParams().model_dump(), "id": 1, "saved_at": datetime.now(UTC)}
+
+    class ComparisonPool(FakePool):
+        async def fetch(self, query: str, *args: Any) -> list[dict[str, Any]]:
+            return [{**row, "asset": "added-later"}]
+
+        async def fetchrow(self, query: str, *args: Any) -> dict[str, Any]:
+            return row
+
+    async def scenario() -> None:
+        storage = PostgresStorage(ComparisonPool())
+        assert (await storage.save_comparison(SimulationParams())).id == 1
+        assert [c.asset for c in await storage.list_comparisons()] == ["added-later"]
+        assert await storage.delete_comparison(1) is True
+        assert await storage.delete_comparison(2) is False
 
     asyncio.run(scenario())
 

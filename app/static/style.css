@@ -33,10 +33,11 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-h1, h2, h3, p, figure, dl, dd, fieldset { margin: 0; padding: 0; }
+h1, h2, h3, p, figure, dl, dd, ul, fieldset { margin: 0; padding: 0; }
 fieldset { border: 0; min-width: 0; }
 a { color: inherit; }
-input, select { font: inherit; color: inherit; }
+[hidden] { display: none !important; }
+input, select, button { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; border-radius: 4px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -45,6 +46,9 @@ input, select { font: inherit; color: inherit; }
 .masthead nav { display: flex; gap: 1.75rem; }
 .masthead a { color: var(--mist); text-decoration: none; }
 .masthead a:hover { color: var(--light); }
+
+.badge { padding: 0.1rem 0.7rem; border: 1px solid var(--glass-edge); border-radius: 99px; color: var(--mist); font-size: 0.875rem; font-weight: 500; font-stretch: 100%; text-transform: capitalize; }
+.badge.staging { border-color: var(--rose); color: var(--rose); }
 
 .headline {
   margin: clamp(0.5rem, 2vw, 1.25rem) 0 clamp(1.25rem, 3vw, 2rem);
@@ -75,6 +79,8 @@ input, select { font: inherit; color: inherit; }
 .sentence input { width: 7.5rem; }
 .sentence input:invalid { border-color: var(--rose); }
 .sentence option { background: var(--glass-raised); }
+
+.sentence button { height: 2.4rem; padding: 0 1.2rem; border: 0; border-radius: 99px; background: var(--brass); color: var(--ink); font-size: 1rem; font-weight: 600; cursor: pointer; }
 
 /* Result */
 .verdict { margin-top: clamp(1.75rem, 4vw, 2.75rem); font-size: clamp(1.25rem, 2.6vw, 1.75rem); font-weight: 300; line-height: 1.3; text-wrap: balance; }
@@ -109,6 +115,15 @@ figure { margin-top: 2rem; }
 .readout { display: flex; flex-wrap: wrap; gap: 0.2rem 1.75rem; margin-top: 0.75rem; color: var(--mist); }
 .readout b { color: var(--light); font-weight: 600; }
 .readout .when { min-width: 7rem; }
+
+.saved { padding-top: 2.5rem; }
+.saved h3 { font-size: 1.125rem; font-weight: 600; }
+.saved p { color: var(--mist); }
+.saved ul { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; list-style: none; }
+.saved li { display: flex; border-radius: 99px; background: var(--glass-raised); }
+.saved button { min-height: 2.4rem; padding: 0 0.4rem 0 1rem; border: 0; border-radius: 99px; background: none; cursor: pointer; }
+.saved button:hover { color: var(--brass); }
+.saved .remove { padding: 0 0.9rem 0 0.4rem; color: var(--mist); }
 
 footer { display: grid; gap: 0.75rem; padding: 2.5rem 0 2rem; color: var(--mist); font-size: 0.875rem; }
 footer p { max-width: 90ch; }

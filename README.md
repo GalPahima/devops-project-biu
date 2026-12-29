@@ -1,6 +1,6 @@
-# DevOps Project - Paper Edge
+# DevOps Project - Hindsight
 
-Paper Edge compares three simple ways to invest the same amount, on real prices from 2020
+Hindsight compares three simple ways to invest the same amount, on real prices from 2020
 to 2025: all at once, every month, or in a simple mix of markets. It is a FastAPI application
 with CI/CD from GitHub Actions to Docker Hub and AWS EKS. Deployments use separate `staging`
 and `production` namespaces, and the production deployment requires manual approval.
@@ -18,6 +18,10 @@ The web page is at `/`, and interactive API documentation at `/docs`.
 | `GET` | `/info` | Version, commit, environment, pod, and where the prices came from |
 | `GET` | `/assets` | List the markets on offer |
 | `GET` | `/simulate` | Compare the three strategies for one market, period and amount |
+| `GET` | `/comparisons` | List the 12 latest saved comparisons |
+| `POST` | `/comparisons` | Save a comparison |
+| `DELETE` | `/comparisons/{id}` | Delete a saved comparison |
+| `GET` | `/live` | What the pipeline is doing now, and the commit in each environment |
 | `GET` | `/books` | List books |
 | `POST` | `/books` | Create a book |
 | `GET` | `/books/{id}` | Get a book |
@@ -30,6 +34,12 @@ an `author`, an optional `year` (0 to the current year) and `read`.
 The simulator gives every strategy the same total amount. The monthly one splits it into equal
 parts, bought on the first trading day of each month, and the money still waiting earns no
 interest. The mix is split equally between S&P 500, Nasdaq-100 and World, and is not rebalanced.
+
+## Where data is kept
+
+- **Amazon S3** holds the prices: one file that never changes, read once at startup.
+- **PostgreSQL** holds what people change while they use the app: saved comparisons, and books.
+  Anyone can save or delete a comparison. No names or free text are stored.
 
 ## Price data
 
@@ -56,12 +66,25 @@ The application listens on port `8000`.
 |---|---|
 | Kubernetes health checks | `/healthz` on every pod; a failing pod is taken out of service and restarted |
 | Smoke test | Runs after every deployment |
-| CloudWatch dashboard `paper-edge` | Requests, server errors and response time, for each environment |
-| CloudWatch alarms `paper-edge-*` | Server errors, or an app that stopped reporting, in 2 of the last 3 minutes |
+| CloudWatch dashboard `hindsight` | Requests, server errors and response time, for each environment |
+| CloudWatch alarms `hindsight-*` | Server errors, or an app that stopped reporting, in 2 of the last 3 minutes |
 | Logs | `kubectl logs -n production -l app=api --prefix -f`; not kept after a pod is deleted |
 
 The app sends its own metrics every 30 seconds (`app/metrics.py`) when `METRICS_NAMESPACE` is set.
 Health checks are not counted. The alarms are red while the cluster is off, and they notify nobody.
+
+## Live diagram
+
+**Watch live** on `/static/architecture.html` shows the pipeline as it runs. The app asks GitHub
+which jobs are running, and asks both environments which commit they run (`app/pipeline.py`).
+Open app pages also reload by themselves a few seconds after a new version is deployed.
+
+GitHub allows 60 calls an hour without a token, which is too few to follow a deployment. Create a
+fine-grained token with **Public repositories** access and no other permissions, then run:
+
+```bash
+scripts/lab.sh token
+```
 
 ## Delivery flow
 
