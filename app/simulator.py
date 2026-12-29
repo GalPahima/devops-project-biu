@@ -50,6 +50,12 @@ ASSETS = [
         description="U.S. banks, insurers and payment companies",
         fund="XLF",
     ),
+    Asset(
+        id="energy",
+        name="Energy",
+        description="U.S. oil and gas companies",
+        fund="XLE",
+    ),
 ]
 MIX = ["sp500", "nasdaq100", "world"]
 

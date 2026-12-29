@@ -65,7 +65,7 @@ async def lifespan(application: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(
     title="Hindsight",
     description="Compare simple ways to invest, on real prices from 2020 to 2025.",
-    version="2.1.0",
+    version="2.2.0",
     lifespan=lifespan,
     docs_url=None,  # served below, with a way back to the app
 )
