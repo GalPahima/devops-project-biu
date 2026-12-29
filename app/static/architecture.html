@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Paper Edge: how it's built</title>
+  <title>Hindsight: how it's built</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <style>
     @font-face { font-family: Archivo; src: url("fonts/archivo-latin.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; }
-    :root { color-scheme: dark; --glass: #0c2b21; --raised: #14392d; --edge: #2b5a49; --brass: #e0b152; --light: #f7f0dc; --ink: #10241c; --mist: #a9c4b6; }
+    :root { color-scheme: dark; --glass: #0c2b21; --raised: #14392d; --edge: #2b5a49; --brass: #e0b152; --light: #f7f0dc; --ink: #10241c; --mist: #a9c4b6; --mint: #6fd3a8; --rose: #f49a80; }
     * { box-sizing: border-box; }
     body { display: flex; flex-direction: column; min-height: 100vh; margin: 0; padding: 1.25rem clamp(1rem, 3vw, 2.5rem); background: var(--glass); color: var(--light); font: 400 1rem/1.5 Archivo, "Helvetica Neue", Arial, sans-serif; }
     header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 2rem; }
@@ -42,6 +42,26 @@
     .edge.on { stroke: var(--brass); stroke-width: 3; opacity: 1; marker-end: url(#arrow-on); }
     #arrow path { fill: var(--mist); }
     #arrow-on path { fill: var(--brass); }
+    .mark { font-weight: 700; }
+    .node.done rect { stroke: var(--mint); }
+    .node.done .mark { fill: var(--mint); }
+    .node.failed rect { stroke: var(--rose); stroke-width: 3; }
+    .node.failed .mark { fill: var(--rose); }
+    .node.running rect { stroke: var(--brass); stroke-width: 3; stroke-opacity: 1; }
+    .node.running .mark { fill: var(--brass); }
+    .node.waiting rect { fill: var(--brass); stroke: var(--brass); }
+    .node.waiting text { fill: var(--ink); }
+    .node .sub.new { fill: var(--brass); font-weight: 600; }
+    .jobs { display: flex; flex-wrap: wrap; gap: 0.2rem 1.25rem; margin: 0.4rem 0 0; padding: 0; list-style: none; color: var(--mist); font-size: 0.9375rem; }
+    .jobs .done::before { content: "✓ "; color: var(--mint); }
+    .jobs .running::before { content: "● "; color: var(--brass); }
+    .jobs .waiting::before { content: "‖ "; color: var(--brass); }
+    .jobs .failed::before { content: "✕ "; color: var(--rose); }
+    .jobs .pending::before, .jobs .skipped::before { content: "○ "; }
+    @media (prefers-reduced-motion: no-preference) {
+      .node.running rect, .node.waiting rect { animation: pulse 1.4s ease-in-out infinite alternate; }
+      @keyframes pulse { to { stroke-opacity: 0.25; fill-opacity: 0.75; } }
+    }
     .legend { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-left: auto; color: var(--mist); font-size: 0.9375rem; }
     .legend span::before { content: ""; display: inline-block; width: 0.7rem; height: 0.7rem; margin-right: 0.45rem; border: 1.5px solid var(--mist); border-radius: 50%; }
     .legend .paid::before { border-color: var(--brass); background: var(--brass); }
@@ -88,6 +108,7 @@
       <div id="text"></div>
     </div>
     <div class="steps">
+      <button type="button" id="live">Watch live</button>
       <button type="button" id="back">Back</button>
       <button type="button" id="next" class="main">Follow a deployment</button>
     </div>
@@ -149,12 +170,12 @@
         why: "No framework and no build tool: one page does not need them, and there is less to maintain.",
         security: "It loads nothing from other sites, so there is no third-party script to trust." },
       { id: "api", x: 890, y: 334, w: 145, h: 76, name: "API", sub: "Python, FastAPI", cost: null,
-        what: "The backend. Runs the simulation, serves the page and the books API.",
+        what: "The backend. Runs the simulation, saves comparisons, serves the page, and reports the live state of the pipeline.",
         why: "FastAPI checks every input against its type and writes its own documentation, at /docs.",
         security: "Wrong input is refused with a clear error. Database queries are parameterized." },
-      { id: "db", x: 725, y: 480, w: 145, h: 76, name: "PostgreSQL", sub: "books only", cost: null,
-        what: "Stores the books behind the /books API. The simulator does not use it.",
-        why: "The course requires a books API. It is data that changes, so it needs a database.",
+      { id: "db", x: 725, y: 480, w: 145, h: 76, name: "PostgreSQL", sub: "saved data", cost: null,
+        what: "Stores the comparisons people save, and the books behind the /books API.",
+        why: "This data changes while people use the app, and both copies of the app must see the same.",
         security: "Reachable only inside the cluster. The password is a Kubernetes secret. No permanent disk yet." },
       { id: "cluster", x: 405, y: 580, w: 200, h: 76, name: "Amazon EKS", sub: "Kubernetes, 2 servers", cost: "About $4.50 a day",
         what: "Runs the containers on two t3.medium servers, and restarts any that fail.",
@@ -225,7 +246,9 @@
       node.view = svg("g", { class: node.group ? "node group" : "node", tabindex: 0, role: "button", "aria-label": node.name },
         svg("rect", { x: node.x, y: node.y, width: node.w, height: node.h, rx: 12 }),
         svg("text", { class: "name", x: node.group ? node.x + 18 : middle, y: node.group ? node.y + 27 : center - 3 }, node.name));
-      if (!node.group) node.view.append(svg("text", { class: "sub", x: middle, y: center + 18 }, node.sub));
+      node.subView = svg("text", { class: "sub", x: node.group ? node.x + node.w - 95 : middle, y: node.group ? node.y + 27 : center + 18 }, node.sub);
+      node.mark = svg("text", { class: "mark", x: node.x + 14, y: node.y + (node.group ? -8 : 19) });
+      node.view.append(node.subView, node.mark);
       if (node.cost) {
         const paid = node.cost.includes("a day");
         node.view.append(svg("circle", { class: paid ? "cost paid" : "cost", cx: node.x + node.w - 13, cy: node.y + 13, r: 4.5 }));
@@ -236,13 +259,16 @@
         event.preventDefault();
         showNode(node);
       });
-      node.view.addEventListener("pointerenter", () => { if (step < 0) render(node); });
-      node.view.addEventListener("pointerleave", () => { if (step < 0) render(selected); });
+      node.view.addEventListener("pointerenter", () => { if (step < 0 && !live) render(node); });
+      node.view.addEventListener("pointerleave", () => { if (step < 0 && !live) render(selected); });
       diagram.append(node.view);
     }
 
     let step = -1;
     let selected = null;
+    let live = false;
+    let state = null;
+    let timer;
     function el(tag, text, ...children) {
       const node = document.createElement(tag);
       node.append(text, ...children);
@@ -258,6 +284,10 @@
       $("next").textContent = step < 0 ? "Follow a deployment" : step === STEPS.length - 1 ? "Finish" : "Next";
     }
     function render(node) {
+      if (!node && live) {
+        renderLive();
+        return;
+      }
       if (!node) {
         show(["The whole system"], el("p", "Point at any part to see what it does, click to keep it open, or follow a deployment step by step."), [], () => false);
         return;
@@ -275,6 +305,7 @@
       render(node === selected ? node : null);
     }
     function go(to) {
+      setLive(false);
       step = to >= STEPS.length || to < 0 ? -1 : to;
       selected = null;
       if (step < 0) {
@@ -284,6 +315,131 @@
       const { name, text, nodes } = STEPS[step];
       show([`${step + 1}. ${name}`], el("p", text), nodes, ({ ends: [from, ...to] }) => nodes.includes(from) && to.some((id) => nodes.includes(id)));
     }
+
+    /* Live: the app asks GitHub what the pipeline is doing, and both environments which build they run. */
+    const MARKS = { done: "✓", running: "●", failed: "✕" };
+    const short = (commit) => commit.slice(0, 7);
+
+    function overall(states) {
+      if (states.includes("failed")) return "failed";
+      if (states.length && states.every((s) => s === "done" || s === "skipped")) return "done";
+      return states.some((s) => s !== "pending") ? "running" : "pending";
+    }
+
+    // Where the run is now: the state of each part, and one sentence about it.
+    function progress(run) {
+      const job = (name) => run.jobs.find((j) => j.name === name)?.state ?? "pending";
+      if (run.kind === "pr") {
+        const checks = overall(run.jobs.map((j) => j.state));
+        return {
+          parts: { dev: "done", pr: checks === "done" || checks === "failed" ? checks : "running", checks },
+          text: { done: "Every check passed. This change can be merged.", failed: "A check failed, so this change cannot be merged." }[checks]
+            ?? "Testing and scanning the change. Nothing is deployed yet.",
+        };
+      }
+      const parts = { dev: "done", pr: "done", checks: "done", build: "done", hub: "done" };
+      let staging = job("staging / deploy");
+      let production = job("production / deploy");
+      if (run.kind === "merge") {
+        parts.build = job("image-push");
+        if (parts.build !== "done") delete parts.hub;
+      } else {
+        const only = job("rollback / deploy");
+        [staging, production] = run.environment === "production" ? [null, only] : [only, null];
+      }
+      if (staging === "waiting") staging = "pending";
+      if (staging) parts.staging = staging;
+      if (production === "waiting") parts.gate = "waiting";
+      else if (production) {
+        parts.production = production;
+        if (production !== "pending") parts.gate = "done";
+      }
+      const deploying = [staging, production].find((s) => s === "running" || s === "failed");
+      if (deploying ?? [staging, production].includes("done")) parts.deploy = parts.role = deploying ?? "done";
+
+      let text = "Starting.";
+      if (Object.values(parts).includes("failed")) text = "A step failed. The version that was running before is still running.";
+      else if (production === "done") text = "Live in production.";
+      else if (production === "running") text = "Approved. Production is getting the new version, one copy at a time.";
+      else if (production === "waiting") text = "Production still runs the old version, and changes only when a person approves.";
+      else if (staging === "done") text = "Live on staging.";
+      else if (staging === "running") text = "Staging is getting the new version. Production is not touched.";
+      else if (parts.build === "running") text = "Merged. Building the new image.";
+      return { parts, text };
+    }
+
+    function renderLive() {
+      const { run, versions = {}, problem } = state ?? {};
+      const { parts, text } = run ? progress(run) : { parts: {}, text: "" };
+      const reached = (id) => ["done", "running", "waiting"].includes(parts[id]);
+      const content = el("div", "", el("p", problem ?? (state ? text || "No runs yet." : "Asking GitHub and AWS.")));
+      if (run) {
+        const jobs = el("ul", "");
+        jobs.className = "jobs";
+        for (const { name, state: is } of run.jobs) {
+          const item = el("li", name);
+          item.className = is;
+          jobs.append(item);
+        }
+        content.append(jobs);
+      }
+      const title = [run?.active ? "Now: " : "Latest run: ", run?.title ?? "none"];
+      if (run) {
+        const link = el("a", "Open in GitHub");
+        Object.assign(link, { href: run.url, target: "_blank", rel: "noopener" });
+        title.push(el("small", link));
+      }
+      show(title, content, [], ({ ends: [from, ...to] }) => parts[from] === "done" && to.some(reached));
+      for (const node of NODES) {
+        const is = parts[node.id];
+        for (const name of ["done", "running", "waiting", "failed"]) node.view.classList.toggle(name, is === name);
+        node.mark.textContent = MARKS[is] ?? "";
+        node.subView.textContent = is === "waiting" ? "waiting" : node.sub;
+      }
+      const { staging, production } = versions;
+      for (const id of ["staging", "production"]) {
+        const { subView } = NODES.find((n) => n.id === id);
+        subView.textContent = versions[id] ? `build ${short(versions[id])}` : "not reachable";
+        subView.classList.toggle("new", Boolean(run && versions[id] === run.commit && staging !== production));
+      }
+    }
+
+    async function poll() {
+      try {
+        const response = await fetch("/live");
+        if (!response.ok) throw new Error();
+        state = await response.json();
+      } catch {
+        state = { ...state, problem: "The app is not answering. Trying again." };
+      }
+      if (!live) return;
+      if (!selected) renderLive();
+      timer = setTimeout(poll, (state.refresh_seconds ?? 5) * 1000);
+    }
+
+    function setLive(on) {
+      if (live === on) return;
+      live = on;
+      clearTimeout(timer);
+      $("live").textContent = on ? "Stop live" : "Watch live";
+      history.replaceState(null, "", on ? "#live" : location.pathname);
+      if (on) {
+        step = -1;
+        selected = null;
+        renderLive();
+        poll();
+        return;
+      }
+      for (const node of NODES) {
+        node.view.classList.remove("done", "running", "waiting", "failed");
+        node.mark.textContent = "";
+        node.subView.textContent = node.sub;
+        node.subView.classList.remove("new");
+      }
+      render(null);
+    }
+    $("live").addEventListener("click", () => setLive(!live));
+
     $("next").addEventListener("click", () => go(step + 1));
     $("back").addEventListener("click", () => go(step - 1));
     document.addEventListener("keydown", (event) => {
@@ -292,6 +448,7 @@
       if (event.key === "Escape") go(-1);
     });
     go(-1);
+    if (location.hash === "#live") setLive(true);
   </script>
 </body>
 </html>

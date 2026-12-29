@@ -1,4 +1,6 @@
 name: rollback
+# The live diagram reads the environment and the image from this title.
+run-name: "Deploy to ${{ inputs.environment }}: ${{ inputs.image_tag }}"
 
 on:
   workflow_dispatch:

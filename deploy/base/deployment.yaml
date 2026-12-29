@@ -25,6 +25,9 @@ spec:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef: { name: db, key: url }
+            - name: GITHUB_TOKEN # optional: only raises GitHub's limit for the live diagram
+              valueFrom:
+                secretKeyRef: { name: github, key: token, optional: true }
             - name: PRICES_URI
               value: s3://devops-biu-prices-galpahima/prices.csv
             - name: METRICS_NAMESPACE
